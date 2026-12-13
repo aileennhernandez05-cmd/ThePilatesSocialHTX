@@ -13,7 +13,7 @@
    form.reset()
    status.textContent='Application received. Thank you for introducing your brand.'
   }catch(err){
-   status.textContent=err.message==='400'?'Check your email and fill in each field.':'We couldn’t confirm receipt. Try again or message @thepilatessocialhtx.'
+   status.textContent=err.message==='410'?'Vendor applications are closed for now.':err.message==='400'?'Check your email and fill in each field.':'We couldn’t confirm receipt. Try again or message @thepilatessocialhtx.'
   }finally{form.querySelector('button').disabled=false}
  }
 })()

@@ -6,7 +6,7 @@
 
 Use the website menu → Owner dashboard, the desktop lock, or the footer. The owner signs in at `/admin`. Tap Ps to return to the overview. Drag the floating pill or tap a tab. Checkout settings live under Events. The View site link returns to the public pages. The dashboard is served by the same Worker as the website and uses its authenticated API and D1 data.
 
-The private staging installation already exists. **Do not run the provisioning command for the existing site.** This repository contains a deployment template only. Keep owner-specific configuration, backups and credentials outside version control. No deployment is triggered by this repo.
+The private staging installation already exists. **Do not run the provisioning command for the existing site.** See [the deployment guide](DEPLOYMENT.md) for the existing Workers. Keep owner-specific configuration, backups and credentials outside version control. No deployment is triggered by this repo.
 
 ## Public discovery
 

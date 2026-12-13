@@ -1,0 +1,38 @@
+// Template only. Run node scripts/release-config.mjs production first.
+// Target checksum 61bad29b59984f43479b71afbfaef4a3ca181af65b935cf0090ab09c6693207d
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pshtx-prod",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": {
+    "crons": []
+  },
+  "observability": {
+    "enabled": false
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "vars": {
+    "PSHTX_CONTEXT": "prelaunch",
+    "PRELAUNCH_URL": "<PSHTX_WORKER_URL>",
+    "PRELAUNCH_DOMAIN": "https://pilatessocialhtx.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pshtx-prod",
+      "database_id": "<PSHTX_D1_ID>",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

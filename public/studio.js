@@ -136,7 +136,7 @@ $('testSquare').onclick=async()=>{
 }
 function overview(){
  const s=data.stats
- $('mode').textContent=data.demo?'Sample data':data.mode==='live'?'Live site':'Sandbox'
+ $('mode').textContent=data.demo?'Sample data':data.mode==='prelaunch'?'Prelaunch':data.mode==='live'?'Live site':'Sandbox'
  document.querySelector('.art').hidden=featured.id!=='galentine'&&!data.demo
  $('meta').textContent=[featured.date?new Date(featured.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):featured.when,featured.venue||'Houston',data.open?'Sales open':'Sales closed'].join('  ·  ')
  $('metrics').replaceChildren()
@@ -204,7 +204,7 @@ function record(parent,tag,name,sub,action){
 async function load(message=''){
  try{
   data=await api()
-  $('installMode').textContent=(data.mode==='live'?'Production':'Sandbox · Test payments only')+' · '+(data.ready?'Events require approval and a sales window.':'Checkout disabled. Review server configuration.')
+  $('installMode').textContent=data.mode==='prelaunch'?'Prelaunch · Sales and vendor applications closed':(data.mode==='live'?'Production':'Sandbox · Test payments only')+' · '+(data.ready?'Events require approval and a sales window.':'Checkout disabled. Review server configuration.')
   $('content').hidden=false
   featured=data.events.find(e=>e.state==='featured')
   $('title').textContent=featured.title

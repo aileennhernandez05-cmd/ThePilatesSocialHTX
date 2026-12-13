@@ -21,3 +21,5 @@ backups/
 pshtx-*.json
 review-only/
 node_modules
+
+.release-*.json

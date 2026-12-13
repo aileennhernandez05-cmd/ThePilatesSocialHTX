@@ -237,3 +237,44 @@ test('approved vendor booking is scoped, private, revocable and idempotent',asyn
  assert.equal(links.size+mail.length,0)
  assert.equal((await request('admin/vendor-link',{...issue,version:3})).status,409)
 })
+
+test('prelaunch keeps the public domain indexable and the alternate hostname out of search',async()=>{
+ const {env}=setup()
+ const domain='https://pilatessocialhtx.com',preview='https://fixture.example.workers.dev'
+ Object.assign(env,{PSHTX_CONTEXT:'prelaunch',PRELAUNCH_DOMAIN:domain,PRELAUNCH_URL:preview,
+  ASSETS:{fetch:async()=>new Response(readFileSync('public/index.html','utf8'))}})
+ const page=url=>handle(new Request(url),{},env)
+ for(const path of ['/','/events','/events/mats-and-mistletoe','/vendors']){
+  const r=await page(domain+path)
+  assert.equal(r.status,200)
+  assert.equal(r.headers.get('x-robots-tag'),null)
+  assert.equal((await page(preview+path)).headers.get('x-robots-tag'),'noindex')
+ }
+ const www=await page('https://www.pilatessocialhtx.com/events?from=ig')
+ assert.equal(www.status,301)
+ assert.equal(www.headers.get('location'),domain+'/events?from=ig')
+ assert.equal((await page('https://other.example.workers.dev/')).status,503)
+ assert.equal((await page(domain+'/admin')).status,403)
+ delete env.PRELAUNCH_DOMAIN
+ assert.equal((await page(domain)).status,503)
+})
+test('prelaunch isolates credentials, owner actions and closed sales even with live flags set',async()=>{
+ const {env}=setup()
+ const site='https://pilatessocialhtx.com'
+ Object.assign(env,{PSHTX_CONTEXT:'prelaunch',PRELAUNCH_DOMAIN:site,OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,
+  SQUARE_ENV:'production',PSHTX_LIVE_SALES:'enabled',SQUARE_ACCESS_TOKEN:'unused',RESEND_API_KEY:'unused'})
+ const cfg=configuration(env,site)
+ assert.equal(cfg.store,'pshtx-v2-live')
+ assert.equal(cfg.enable,false)
+ assert.ok(!cfg.ready&&!cfg.token&&!cfg.emailKey&&!cfg.signing)
+ const auth={authorization:'Basic '+Buffer.from('owner:'+env.OWNER_PASSWORD).toString('base64'),'x-studio':'1'}
+ const call=(path,method='GET',headers={})=>handle(new Request(site+path,{method,headers:{'content-type':'application/json',...headers},body:method==='POST'?'{}':undefined}),{},env,null,()=>assert.fail('unexpected outbound request'))
+ for(const path of ['/admin','/api/admin','/api/admin/orders'])assert.equal((await call(path)).status,401)
+ assert.equal((await (await call('/api/admin','GET',auth)).json()).mode,'prelaunch')
+ assert.equal((await (await call('/api/ticket-event')).json()).mode,'closed')
+ assert.equal((await call('/api/ideas')).status,200)
+ assert.equal((await call('/api/webhook','POST')).status,401)
+ for(const path of ['checkout','vendor-booking','vendors','vendor-apply','resend-email','admin/vendor-link','admin/orders','admin/verify-square']){
+  assert.equal((await call('/api/'+path,'POST',auth)).status,410,path)
+ }
+})

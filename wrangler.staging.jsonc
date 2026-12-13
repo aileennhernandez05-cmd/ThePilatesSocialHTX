@@ -1,0 +1,37 @@
+// Template only. Run node scripts/release-config.mjs staging first.
+// Target checksum 2700d504f71904e43f133b46b2788e91f35fabe7a06edde86f88fdac427f29d2
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "<STAGING_WORKER>",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "vars": {
+    "PSHTX_CONTEXT": "sandbox",
+    "SANDBOX_ID": "aileen-stage",
+    "SANDBOX_URL": "<PSHTX_WORKER_URL>"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "<STAGING_WORKER>",
+      "database_id": "<PSHTX_D1_ID>",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

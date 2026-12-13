@@ -38,10 +38,12 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
  try{
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
+  if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
   const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
   if(p==='/api/webhook'&&post)return json(await core.webhook(await req.text(),req.headers.get('x-square-hmacsha256-signature')))
-  if(!cfg.live||p==='/admin'||p.startsWith('/api/admin')){
+  if(cfg.prelaunch&&post&&['/api/checkout','/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/resend-email'].includes(p))return json({error:'Sales and vendor sign-ups are closed for now.'},410)
+  if((!cfg.live&&!cfg.prelaunch)||p==='/admin'||p.startsWith('/api/admin')){
    requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
    if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))){
     await limit(store,ip,'auth',14,now)
@@ -54,11 +56,12 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(get&&p==='/api/admin'){
     const list=await store.list({prefix:'app:'})
     const vendors=await Promise.all(list.blobs.map(v=>store.get(v.key)))
-    return json({...await calendar(store,cfg,now),mode:cfg.live?'live':'sandbox',ready:cfg.ready&&cfg.enable&&!cfg.maintenance,vendors:vendors.filter(Boolean).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at))})
+    return json({...await calendar(store,cfg,now),mode:cfg.prelaunch?'prelaunch':cfg.live?'live':'sandbox',ready:cfg.ready&&cfg.enable&&!cfg.maintenance,vendors:vendors.filter(Boolean).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at))})
    }
    if(get&&p==='/api/admin/orders')return json(await core.orders())
    requireOK(post&&req.headers.get('x-studio')==='1',403)
    const d=await body(req)
+   if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
    if(p==='/api/admin/orders')return json(await core.reconcile(d.ref))
    if(p==='/api/admin/event')return json(await saveEvent(store,d,now))
@@ -80,7 +83,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(robots)return robots
    if(path==='/events'||path==='/events/mats-and-mistletoe'){
     const event=path==='/events'?await publicEvent(store,cfg,now):null
-    return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',...(!cfg.live?{'X-Robots-Tag':'noindex'}:{})}})
+    return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
    const asset=new URL(file,url.origin)
@@ -89,7 +92,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
    if(result.ok&&['/','/vendors'].includes(canonical)){
     const html=decorate(await result.text(),canonical)
-    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live?{'X-Robots-Tag':'noindex'}:{})}})
+    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    if(cfg.live)return result
    const response=new Response(result.body,result)
@@ -136,7 +139,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
 export default {
  fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
  async scheduled(event,env){
-  if(env.EXPIRE_NEW_LINKS!=='enabled')return
+  if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled')return
   const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
   if(cfg.ready&&!cfg.maintenance)await tickets(hostedStore(env.DB,cfg.store),cfg).expire()
  }
