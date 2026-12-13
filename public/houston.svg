@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1250 395">
+<defs>
+<pattern id="glass" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 0h9M0 0v8" stroke="#fcdbcf" opacity=".5" stroke-width="2"/></pattern>
+<pattern id="fins" width="6" height="4" patternUnits="userSpaceOnUse"><path d="M0 0v4" stroke="#fee4da" opacity=".45" stroke-width="3"/></pattern>
+<path id="town" d="M0 380V266h60v-48h34v44h36v-89h23v-13h24v13h16v96h25V114l31-23 40 19v125h18V85h11V69h35v16h13v113h23V48l34-23 42 21v230h11V150h44v93h23v-98l22-27v-18l21-29 22 29v18l23 27v88h11v-52l37-29 34 19v83h12V93l44-20 37 18v172h23v-68l41-36 28 24v64h13V118h19v-15h45v15h12v135h33v-64h68v64h23v-40h30v-44h29v44h24v94h62v73Z"/>
+</defs>
+<g fill="#97334a"><path opacity=".35" d="M0 355V225h110v-25h89v-74h39v76h126v-88h48v60h90v-66h23v80h80v-80h42v99h124V130h57v85h65v-65h121v90h79v-61h40v41h117v135Z"/>
+<use href="#town" opacity=".7"/><use href="#town" fill="url(#glass)"/>
+<path d="M423 25l42 21v230h-42zM769 73l37 18v172h-37zM586 71l22 29v18l23 27v112h-45zM249 91l40 19v125h-40z" opacity=".48"/>
+<path d="M389 48l34-23v240h-34zM725 93l44-20v190h-44zM543 145l22-27v-18l21-29v186h-43zM307 85h59v183h-59z" fill="url(#fins)"/>
+<path d="M0 284h75v-43h68v75h31v-91h68v60h51v-31h92v36h76v-70h40v57h44v-20h28v48h34v-52h91v35h77v-73h37v78h113v-39h55v35h151v-44h68v42h91v108H0Z"/></g></svg>

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbe4e6">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Tickets | The Pilates Social HTX</title>
+<link rel="icon" href="/logo.svg?v=clear1" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
+<link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="/tickets.css">
+<script type="module" src="/tickets.js"></script>
+</head>
+<body>
+<header>
+<a id="back" href="/" aria-label="Back to The Pilates Social"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg><span>Back</span></a>
+<a class="brand" href="/">The Pilates Social<small>HTX</small></a>
+<button id="share" aria-label="Share event"><span>Share</span><svg viewBox="0 0 24 24"><path d="M12 15V2m-4 4 4-4 4 4M7 10H4v11h16V10h-3"/></svg></button>
+</header>
+<main>
+<div class="folio">
+<div class="sheets" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="ticket">
+ <section class="poster">
+  <img class="ps" src="/ps.svg" alt="">
+  <div class="title">
+   <p class="label">Mat Pilates <i>·</i> <span id="foilTime">Social</span></p>
+   <h1 id="title">Galentine <em>&amp; Mimosas</em></h1>
+  </div>
+  <button class="glass" id="glass" type="button" aria-label="Clink the glasses">
+   <span class="pour" aria-hidden="true">
+    <img src="/toast.webp" fetchpriority="high" width="1254" height="1254" alt="" class="toast" draggable="false">
+    <i class="gleam rim"></i><i class="gleam coupe"></i>
+   </span>
+  </button>
+  <p class="where" id="where">February · Houston, TX</p>
+ </section>
+ <div class="stub">
+  <section id="load" role="status">Finding your event…</section>
+  <section id="choose" hidden>
+   <div class="heading"><h2>Your tickets</h2><span class="mode">Preview</span></div>
+   <fieldset><legend>Class time <small>Houston time</small></legend>
+    <div id="times"></div>
+   </fieldset>
+   <div class="quantity"><div>Tickets<small id="unit"></small></div>
+    <div class="counter"><button id="minus" aria-label="Remove a ticket">−</button><output id="quantity" aria-live="polite">1</output><button id="plus" aria-label="Add a ticket">+</button></div>
+   </div>
+   <div class="price"><span id="subtotalLabel">Mat Pilates</span><span id="subtotal"></span><span>Processing fee</span><span id="fee"></span><strong>Total</strong><strong id="total" aria-live="polite"></strong></div>
+   <button class="primary" id="continue" disabled>Continue</button>
+   <p class="note" id="notice"></p>
+  </section>
+  <section id="details" hidden>
+   <div class="heading"><h2>Your details</h2><span class="mode">Preview</span></div>
+   <button class="selection" id="edit"><span id="summary"></span><u>Edit</u></button>
+   <form id="guest" autocomplete="on">
+    <label>Full name<input name="name" autocomplete="name" required maxlength="100"></label>
+    <label>Email<input name="email" autocomplete="email" type="email" required maxlength="150"></label>
+    <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
+    <details><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
+    <label class="accept"><input type="checkbox" name="consent" required> I agree to the participation and sales terms.</label>
+    <button class="primary" id="done" type="submit">Continue</button>
+    <p class="note" id="privacy"></p>
+   </form>
+  </section>
+  <section id="receipt" class="center" hidden>
+   <div class="stamp" aria-hidden="true"><img src="/seal.webp" width="88" height="88" alt=""></div>
+   <p class="label" id="receiptMode">Your reservation</p>
+   <h2 id="result" aria-live="polite"></h2>
+   <p id="holder" dir="auto" hidden></p>
+   <div id="receiptInfo"></div><div id="qrList"></div>
+   <p class="note" id="explain"></p>
+   <button id="end" class="primary">Release test seats</button>
+  </section>
+  <section id="release" class="center" hidden>
+   <img class="mark" alt="" src="/ps.svg">
+   <p class="label">The Pilates Social HTX</p>
+   <h2 id="releaseTitle">Tickets coming soon</h2>
+   <p id="releaseMessage">Follow us on Instagram for the date and ticket release.</p>
+   <a class="primary" href="https://www.instagram.com/thepilatessocialhtx/">Follow on Instagram</a>
+   <button id="friend">Invite a friend</button>
+  </section>
+  <div class="error" role="alert" hidden><span id="message"></span><button id="retry">Try again</button></div>
+ </div>
+</div>
+</div>
+</main>
+<footer><button id="sound" type="button" aria-label="Ticket sounds" aria-pressed="true">Sound on</button></footer>
+<div id="copied" hidden role="status">Link copied</div>
+</body></html>

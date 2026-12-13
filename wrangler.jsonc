@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "pshtx-staging",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-04-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling":"none"
+  },
+  "vars": { "PSHTX_CONTEXT": "sandbox", "SANDBOX_ID": "aileen-stage" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "pshtx-staging", "database_id": "00000000-0000-4000-8000-000000000000", "migrations_dir": "migrations" }
+  ]
+}
