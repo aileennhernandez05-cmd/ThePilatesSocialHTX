@@ -241,7 +241,7 @@ header.dark.raised:before{background:#470619b8}
 .mail{width:min(38vw,510px)}
 .mail:hover .envelope{transform:rotate(-3deg) translateY(-10px)}
 footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 4vw;background:#fff6ef;padding:42px 5vw;font-size:14px}
-footer a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
+footer > a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 #love{width:100%;height:100dvh;max-height:100dvh;max-width:100%;border-radius:0;isolation:isolate}
 #love .dismiss{top:calc(20px + env(safe-area-inset-top));right:var(--edge)}
 #love .letter{width:min(82vw,54dvh,520px);top:3dvh}
@@ -268,7 +268,7 @@ footer a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
  #valentine{flex-direction:column-reverse;gap:65px;padding-block:100px 65px}
  .mail{width:75vw}
  #valentine h2{font-size:17vw}
- footer a:first-child{width:100%;text-align:center}
+ footer > a:first-child{width:100%;text-align:center}
  #love .letter{width:min(84vw,49dvh)}
  #love .hint{top:138%}
 }
@@ -503,10 +503,11 @@ footer a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 #drawer .sub{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
 #drawer .items #next{color:#861933}
 footer{padding:clamp(44px,9svh,100px) 7vw calc(48px + env(safe-area-inset-bottom));background:#fff5ef;gap:8px 3vw}
-footer a:first-child{display:grid;justify-items:center;line-height:1}
+footer > a:first-child{display:grid;justify-items:center;line-height:1}
 footer .monogram{margin-bottom:12px;width:54px}
 footer a small{font:9px Text;letter-spacing:.38em;margin:7px 0 0 .38em}
-footer :is(a:not(:first-child),button){display:flex;align-items:center;min-height:44px;font:11px Text;letter-spacing:.12em;text-transform:uppercase}
+footer address{font-style:normal}
+footer :is(a:not(:first-child),address a,button){display:flex;align-items:center;min-height:44px;font:11px Text;letter-spacing:.12em;text-transform:uppercase}
 footer :is(a,button):hover{color:#ab2042}
 #event.inside :is(h1,h2:where(.subhead)),#valentine h2,dialog h2{color:#75152c}
 #event.inside .copy{line-height:1.5;text-wrap:balance}
@@ -541,7 +542,7 @@ body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79sv
 #valentine .mail:is(:hover,:focus-visible) .envelope{filter:drop-shadow(0 18px 12px #6c172936)}
 @media(max-width:740px){
  footer{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:44px 6vw calc(24px + env(safe-area-inset-bottom))}
- footer a:first-child{grid-column:1/-1;margin-bottom:24px}
+ footer > a:first-child{grid-column:1/-1;margin-bottom:24px}
  footer :is(a,button){justify-content:center}
  #drawer>.monogram{top:calc(20px + env(safe-area-inset-top));width:42px}
 }

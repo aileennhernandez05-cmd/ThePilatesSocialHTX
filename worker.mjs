@@ -36,6 +36,11 @@ async function vendor(store,d,now){
 }
 export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
  try{
+  if(req.method==='HEAD'&&!new URL(req.url).pathname.startsWith('/api/')){
+   const response=await handle(new Request(req,{method:'GET'}),ctx,env,db,transport,clock)
+   await response.body?.cancel()
+   return new Response(null,response)
+  }
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
@@ -79,6 +84,10 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   }
   if(get&&!p.startsWith('/api/')){
    const path=p||'/'
+   if(cfg.live||cfg.indexable){
+    const target=path==='/index.html'?'/':publicPage(path)?path:null
+    if(target&&target!==url.pathname)return Response.redirect(url.origin+target+url.search,301)
+   }
    const robots=discovery(path)
    if(robots)return robots
    const direct=markdownTarget(path)
@@ -89,7 +98,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const event=['/','/events'].includes(key)?await publicEvent(store,cfg,now):null
     return new Response(pageMarkdown(key,event,cfg.prelaunch),{headers:{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'private,no-store',Vary:'Accept','X-Robots-Tag':'noindex'}})
    }
-   if(path==='/about'||path==='/events'||path==='/events/mats-and-mistletoe'){
+   if(path==='/contact'||path==='/about'||path==='/events'||path==='/events/mats-and-mistletoe'){
     const event=path==='/events'?await publicEvent(store,cfg,now):null
     return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-store',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
