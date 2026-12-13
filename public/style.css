@@ -699,10 +699,12 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
 body{background:var(--blush)}
 #event,#vendors{background:var(--silk)}
 /* Keep controls in the visible viewport. Extend only the blush canvas
-   beneath the browser chrome, with one continuous gradient. */
+   under the browser chrome. Match the theme-color through both safe areas. */
 @media (pointer:coarse), (max-width:740px){
- body[data-page="0"] .heroCanvas{background:var(--silk);min-height:100vh;min-height:100lvh}
+ html{background:var(--blush)}
+ body[data-page="0"] .heroCanvas{background:var(--blush);min-height:100vh;min-height:100lvh}
  body[data-page="0"] #event{background:transparent}
+ body[data-page="0"] #event:before{content:none}
  /* iOS can composite the next section under its translucent toolbar
     even when the large and dynamic viewport heights agree. */
  @supports (-webkit-touch-callout:none){
