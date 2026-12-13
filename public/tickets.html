@@ -85,8 +85,14 @@
   <div class="error" role="alert" hidden><span id="message"></span><button id="retry">Try again</button></div>
  </div>
 </div>
+<button type="button" id="peek" aria-haspopup="dialog"><span aria-hidden="true">▶</span> Watch our first Social</button>
 </div>
 </main>
+<dialog id="screen" aria-label="Mats and Mistletoe short film">
+<button type="button" aria-label="Close film" id="exitFilm">×</button>
+<video muted playsinline loop controls preload="none" aria-label="A Houston mat Pilates class at Forme HTX, December 2026"></video>
+<p>Mats &amp; Mistletoe · December 2026</p>
+</dialog><script defer src="/films.js"></script>
 <footer><button id="sound" type="button" aria-label="Ticket sounds" aria-pressed="true">Sound on</button></footer>
 <div id="copied" hidden role="status">Link copied</div>
 </body></html>

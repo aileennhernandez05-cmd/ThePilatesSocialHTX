@@ -13,6 +13,8 @@ function time(at){
  return (+h%12||12)+':'+m+(+h>=12?' PM':' AM')
 }
 function page(id){
+ const peek=$('peek')
+ if(peek)peek.hidden=!['release','choose'].includes(id)
  document.querySelectorAll('.stub section').forEach(s=>s.hidden=s.id!==id)
  $('message').parentElement.hidden=true
  window.scrollTo(0,0)

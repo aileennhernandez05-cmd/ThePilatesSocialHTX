@@ -31,7 +31,8 @@
 ;(()=>{
  const album=document.querySelector('#album'),strip=document.querySelector('#strip'),prints=document.querySelector('#prints')
  const shots=[
-  ['welcome.webp','Watch the film of the holiday setup at Forme HTX'],
+  ['mistletoe.webp','Watch the holiday class at Forme HTX'],
+  ['welcome.webp','Watch the holiday setup at Forme HTX'],
   ['mirror.webp','The Pilates Social mirror overlooking Houston'],
   ['bloom.jpg','Bold Bloom grip socks and folded towels'],
   ['totes.webp','Embroidered Pilates totes and holiday shirts'],
@@ -39,15 +40,18 @@
   ['table.webp','Gift bags and refreshments beneath the hand-painted banner'],
   ['skyline.webp','The Houston skyline through the studio windows']
  ]
- let current=0,film,frame
+ let current=0,frame
+ const films=[]
  function select(index){
   current=index
   Array.from(strip.children).forEach((button,i)=>{
    button.setAttribute('aria-current',String(i===index))
    prints.children[i].classList.toggle('selected',i===index)
   })
-  if(index)film.pause()
-  else if(album.open&&!document.hidden)film.play().catch(()=>{})
+  films.forEach((film,i)=>{
+   if(i!==index||!album.open||document.hidden)film.pause()
+   else if(!navigator.connection?.saveData&&!matchMedia('(prefers-reduced-motion:reduce)').matches)film.play().catch(()=>{})
+  })
  }
  function move(i,instant=false){
   const item=prints.children[i]
@@ -60,16 +64,18 @@
    const button=document.createElement('button')
    button.setAttribute('aria-label',label)
    button.innerHTML='<img alt="" src="'+image+'">'
-   button.onclick=()=>{move(i);if(!i&&current===0)film.play().catch(()=>{})}
+   button.onclick=()=>{move(i);if(films[i]&&current===i)films[i].play().catch(()=>{})}
    strip.append(button)
    const panel=document.createElement('button')
-   panel.setAttribute('aria-label',i?label:'Play or pause the event film')
-   if(i)panel.innerHTML='<img alt="" src="'+image+'">'
+   panel.setAttribute('aria-label',i>1?label:'Play or pause · '+label)
+   if(i>1)panel.innerHTML='<img alt="" src="'+image+'">'
    else{
-    film=document.createElement('video')
+    const film=document.createElement('video')
+    films.push(film)
+    film.preload='none'
     film.poster=image
     film.playsInline=film.muted=film.loop=true
-    film.src='december/social.mp4'
+    film.src=i?'december/social.mp4':'december/mistletoe.mp4'
     film.onplaying=()=>panel.classList.remove('paused')
     film.onpause=()=>panel.classList.add('paused')
     panel.className='paused'
@@ -77,7 +83,8 @@
    }
    panel.onclick=()=>{
     if(i!==current)return move(i)
-    if(!i){if(film.paused)film.play().catch(()=>{});else film.pause()}
+    const film=films[i]
+    if(film){if(film.paused)film.play().catch(()=>{});else film.pause()}
    }
    panel.tabIndex=i?-1:0
    prints.append(panel)
@@ -93,14 +100,15 @@
   })
  }
  document.querySelector('#watch').onclick=()=>{
-  if(!film)build()
+  if(!films.length)build()
   album.showModal()
   move(0,true)
-  film.currentTime=0
+  films[0].currentTime=0
   select(0)
  }
  album.querySelector('.dismiss').onclick=()=>album.close()
- album.onclose=()=>film.pause()
+ album.onclose=()=>films.forEach(f=>f.pause())
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)films.forEach(f=>f.pause())})
  album.onkeydown=e=>{
   if(['ArrowRight','ArrowLeft'].includes(e.key)){
    e.preventDefault()
