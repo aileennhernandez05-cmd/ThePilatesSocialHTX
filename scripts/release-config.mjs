@@ -8,6 +8,7 @@ const production=target==='production'
 const output='.release-'+target+'.json'
 rmSync(output,{force:true})
 const {PSHTX_WORKER_URL:url,PSHTX_D1_ID:id,WORKERS_CI_BRANCH:branch,GITHUB_REF_NAME:ref}=process.env
+if(process.env.WORKERS_CI==="1")assert.ok(branch,"Missing Workers Builds branch")
 for(const name of [branch,ref])if(name)assert.equal(name,production?'main':'staging','Wrong release branch')
 const source=readFileSync('wrangler.'+target+'.jsonc','utf8')
 const digest=createHash('sha256').update(url+'|'+id).digest('hex')
