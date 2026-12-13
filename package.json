@@ -1,0 +1,27 @@
+{
+  "name": "pshtx-cloudflare",
+  "version": "1.0.0",
+  "description": "The Pilates Social HTX | Cloudflare Workers + D1",
+  "directories": {
+    "lib": "lib"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "npm run bundle && node scripts/local.mjs",
+    "verify": "npm test && npm run bundle && node scripts/runtime.mjs",
+    "stage": "npm run verify && node scripts/stage.mjs",
+    "bundle": "wrangler deploy --dry-run --outdir .wrangler/build"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "qrcode": "^1.5.4"
+  },
+  "private": true,
+  "devDependencies": {
+    "miniflare-v4": "npm:miniflare@^4.20260730.0",
+    "wrangler": "^4.173.1"
+  }
+}

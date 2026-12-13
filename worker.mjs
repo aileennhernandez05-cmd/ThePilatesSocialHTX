@@ -1,0 +1,143 @@
+import {discovery,guide,decorate} from './lib/discovery.mjs'
+import {invite,reserveVendor} from './lib/vendor-booking.mjs'
+import adminHTML from './lib/admin.mjs'
+import {ideaApi} from './lib/ideas.mjs'
+import {hostedStore,change} from './lib/store.mjs'
+import {configuration,verifySandbox,calendar,publicEvent,saveEvent,sold,tickets,requireOK,hash,same} from './lib/core.mjs'
+const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private,no-store','Referrer-Policy':'no-referrer',...headers}})
+async function body(req,max=65536){
+ requireOK(req.headers.get('content-type')?.startsWith('application/json')&&!['cross-site','same-site'].includes(req.headers.get('sec-fetch-site')),403)
+ requireOK(Number(req.headers.get('content-length'))<=max,413)
+ const raw=await req.text()
+ requireOK(raw.length<=max,413)
+ let value
+ try{value=JSON.parse(raw)}catch{requireOK(false)}
+ requireOK(value&&typeof value==='object'&&!Array.isArray(value))
+ return value
+}
+async function limit(store,ip,kind,max,now){
+ const key='rate:'+hash(kind+'|'+ip)
+ await change(store,key,{n:0,until:0},v=>{
+  if(v.until<=now){v.until=now+600000;v.n=0}
+  requireOK(++v.n<=max,429,'Please wait before trying again.')
+ })
+}
+async function vendor(store,d,now){
+ const v={}
+ for(const [k,max] of Object.entries({brand:90,email:160,profile:180,interest:32,offer:500})){
+  requireOK(typeof d[k]==='string'&&d[k].trim()&&d[k].length<=max)
+  v[k]=d[k].trim()
+ }
+ v.email=v.email.toLowerCase()
+ requireOK(!d.website&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)&&['Pop-up and website','Pop-up only','Website feature only'].includes(v.interest))
+ const id=hash(JSON.stringify(v))
+ await store.setJSON('app:'+id,{id,...v,status:'pending',submitted_at:new Date(now).toISOString()},{onlyIfNew:true})
+ return {received:true}
+}
+export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
+ try{
+  const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
+  const cfg=configuration(env,url.origin)
+  const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
+  const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
+  if(p==='/api/webhook'&&post)return json(await core.webhook(await req.text(),req.headers.get('x-square-hmacsha256-signature')))
+  if(!cfg.live||p==='/admin'||p.startsWith('/api/admin')){
+   requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
+   if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))){
+    await limit(store,ip,'auth',14,now)
+    return json({},401,{'WWW-Authenticate':'Basic realm="Pilates Social Studio", charset="UTF-8"'})
+   }
+  }
+  if(p==='/api/ideas'||p==='/api/admin/ideas'||p.startsWith('/api/admin/ideas/'))return await ideaApi(req,env,p)
+  if(p==='/admin'||p.startsWith('/api/admin')){
+   if(p==='/admin'&&get)return new Response(adminHTML,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex'}})
+   if(get&&p==='/api/admin'){
+    const list=await store.list({prefix:'app:'})
+    const vendors=await Promise.all(list.blobs.map(v=>store.get(v.key)))
+    return json({...await calendar(store,cfg,now),mode:cfg.live?'live':'sandbox',ready:cfg.ready&&cfg.enable&&!cfg.maintenance,vendors:vendors.filter(Boolean).sort((a,b)=>b.submitted_at.localeCompare(a.submitted_at))})
+   }
+   if(get&&p==='/api/admin/orders')return json(await core.orders())
+   requireOK(post&&req.headers.get('x-studio')==='1',403)
+   const d=await body(req)
+   if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
+   if(p==='/api/admin/orders')return json(await core.reconcile(d.ref))
+   if(p==='/api/admin/event')return json(await saveEvent(store,d,now))
+   if(p==='/api/admin/vendor-link')return json(await invite(store,d,now))
+   if(p==='/api/admin/vendor'){
+    requireOK(/^[a-f0-9]{64}$/.test(d.id)&&['approved','declined','pending'].includes(d.status))
+    return json(await change(store,'app:'+d.id,null,v=>{
+     requireOK(v&&v.status===d.previous,409)
+     requireOK(!v.spots?.some(s=>s.booked||s.digest),409,'This vendor has an invitation or reservation. Review it first.')
+     Object.assign(v,{status:d.status,reviewed_at:new Date(now).toISOString()})
+     return {saved:true}
+    }))
+   }
+   return json({},404)
+  }
+  if(get&&!p.startsWith('/api/')){
+   const path=p||'/'
+   const robots=discovery(path)
+   if(robots)return robots
+   if(path==='/events'||path==='/events/mats-and-mistletoe'){
+    const event=path==='/events'?await publicEvent(store,cfg,now):null
+    return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',...(!cfg.live?{'X-Robots-Tag':'noindex'}:{})}})
+   }
+   const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
+   const asset=new URL(file,url.origin)
+   if(asset.origin!==url.origin)return json({},404)
+   const result=await env.ASSETS.fetch(new Request(asset,{headers:req.headers}))
+   const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
+   if(result.ok&&['/','/vendors'].includes(canonical)){
+    const html=decorate(await result.text(),canonical)
+    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live?{'X-Robots-Tag':'noindex'}:{})}})
+   }
+   if(cfg.live)return result
+   const response=new Response(result.body,result)
+   response.headers.set('Cache-Control','private,no-store')
+   return response
+  }
+  if(get){
+   if(p==='/api/event'||p==='/api/ticket-event')return json(await publicEvent(store,cfg,now))
+   if(p==='/api/sold')return json(await sold(store,now))
+   if(p==='/api/status')return json(await core.status(url.searchParams.get('ref')))
+  }
+  if(post){
+   const d=await body(req,8192)
+   if(p==='/api/vendor-booking'){
+    await limit(store,ip,'vendor-booking',40,now)
+    return json(await reserveVendor(store,d,now))
+   }
+   if(p==='/api/checkout'){
+    requireOK(d.type==='ticket'&&d.eventId&&d.eventId!=='december',410,'December ticket and vendor sales are closed.')
+    await limit(store,ip,'checkout',20,now)
+    return json(await core.createCheckout(d))
+   }
+   if(['/api/vendor-apply','/api/vendors'].includes(p)){
+    await limit(store,ip,p,8,now)
+    return json(await vendor(store,d,now),201)
+   }
+   if(p==='/api/checkin'||p==='/api/resend-email'){
+    if(!/^\d{6}$/.test(cfg.pin)||!same(cfg.pin,d.pin)){
+     await limit(store,ip,'pin',8,now)
+     requireOK(false,403,'Check your PIN.')
+    }
+    if(p==='/api/checkin')return json(await core.checkin(d))
+    await limit(store,ip,'resend',8,now)
+    requireOK(/^R[0-9a-f]{32}$/.test(d.ref))
+    await core.deliver(d.ref,true)
+    return json({ok:true,delivery:cfg.live?'buyer':cfg.inbox&&cfg.emailKey&&cfg.from?'sandbox inbox':'disabled'})
+   }
+  }
+  return json({},404)
+ }catch(error){
+  return json({error:error.status?error.message:'Service unavailable. Please try again.'},error.status||503)
+ }
+}
+export default {
+ fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
+ async scheduled(event,env){
+  if(env.EXPIRE_NEW_LINKS!=='enabled')return
+  const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
+  if(cfg.ready&&!cfg.maintenance)await tickets(hostedStore(env.DB,cfg.store),cfg).expire()
+ }
+}

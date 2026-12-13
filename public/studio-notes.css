@@ -1,0 +1,29 @@
+@font-face{font-family:Pen;src:url(/script.ttf);font-display:swap}
+[hidden]{display:none!important}
+#waiting{color:#971b43;font-size:12px}
+.drawingRoom{display:flex;align-items:center;justify-content:center;gap:9%;padding:46px 20px 28px;background:radial-gradient(ellipse at 60% 44%,#fff1ec,#f6d1da);border-radius:16px}
+.drawingRoom .boxArt{width:min(30%,222px);flex:none}
+#pool{margin:10px 0 6px}
+#draw{margin-top:22px;min-width:160px}
+#unfold{background:linear-gradient(#fffbf3da,#fffbf3da),url(/grain.svg),#fffbf3;text-align:center;padding:36px 32px;outline:1px solid #a75d673d;outline-offset:-9px;border-radius:5px;margin:auto;width:min(490px,94vw);max-height:88dvh;overflow-y:auto}
+#unfold[open]{animation:unseal .48s cubic-bezier(.2,.84,.32,1)}
+#noteTopic{margin:18px 0}
+#prose{font:normal clamp(24px,4vw,32px)/1.15 House,serif;letter-spacing:-.02em;white-space:pre-wrap;overflow-wrap:anywhere}
+#fromName{font:normal 38px/1.2 Pen,serif;transform:rotate(-4deg);margin:12px 0 29px;overflow-wrap:anywhere}
+#noteActions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:16px}
+#noteActions button{padding:10px 16px;font-size:13px}
+#drawHistory h3{overflow-wrap:anywhere}
+#drawHistory small{display:block;overflow-wrap:anywhere}
+#drawHistory .record>div{min-width:0}
+@keyframes unseal{from{opacity:.1;transform:scale(.91) rotate(-3deg) translateY(40px)}}
+@media(max-width:600px){
+ nav{gap:19px;font-size:14px}
+ .drawingRoom{flex-direction:column;text-align:center;padding:35px 14px 26px}
+ .drawingRoom .boxArt{width:min(43vw,22svh);margin-bottom:6px}
+ #pool{font-size:34px}
+ #draw{margin-top:13px}
+ #noteFilter{width:auto;max-width:44%}
+ #unfold{padding:26px 22px}
+}
+@media(prefers-reduced-motion:reduce){#unfold[open]{animation:none}}
+#unfold>.x{position:absolute;right:12px;top:12px}#unfold img{display:block;margin:0 auto}

@@ -1,0 +1,218 @@
+import {cue,enter,updatePaper,stamp,clearStamp} from './ticket-motion.js'
+import {buildOrder,remaining,reserve} from './ticketing.js'
+const $=id=>document.getElementById(id)
+const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
+const cash=n=>currency.format(n/100)
+const query=new URLSearchParams(location.search)
+const ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
+const form=$('guest')
+let event,slots=[],qty=1,key,busy=false,serial=0,orderKey,receiptTimer
+let previous=0
+function time(at){
+ const [h,m]=at.split(':')
+ return (+h%12||12)+':'+m+(+h>=12?' PM':' AM')
+}
+function page(id){
+ document.querySelectorAll('.stub section').forEach(s=>s.hidden=s.id!==id)
+ $('message').parentElement.hidden=true
+ window.scrollTo(0,0)
+ enter(id)
+}
+function error(message,retry){
+ $('message').textContent=message
+ $('message').parentElement.hidden=false
+ $('retry').hidden=!retry
+ $('retry').onclick=retry||null
+}
+function label(title,when,place){
+ if(title==='Galentine and Mimosas'){
+  $('title').className=''
+  $('title').innerHTML='Galentine <em>&amp; Mimosas</em>'
+ }else{
+  $('title').className='custom'
+  $('title').textContent=title
+ }
+ document.title=title+' · Tickets | The Pilates Social HTX'
+ $('where').textContent=when+' · '+(place||'Houston, TX')
+}
+const selected=()=>slots.findIndex(s=>s.input.checked)
+function update(sound){
+ const prior=sound?Object.fromEntries(['quantity','subtotal','fee','total'].map(id=>[id,$(id).textContent])):null
+ if(sound)cue(sound)
+ const slot=slots[selected()],max=slot?Math.min(event.limit,slot.available):0
+ qty=Math.max(0,Math.min(max,Math.max(1,qty)))
+ $('minus').disabled=qty<=1
+ $('plus').disabled=qty>=max
+ $('quantity').textContent=qty
+ $('unit').textContent=cash(event.price)+' each'
+ $('subtotalLabel').textContent='Mat Pilates × '+qty
+ $('subtotal').textContent=cash(qty*event.price)
+ $('fee').textContent=cash(qty*event.fee)
+ $('total').textContent=cash(qty*(event.price+event.fee))
+ $('continue').disabled=!qty
+ $('continue').textContent=qty?'Continue':'Sold out'
+ updatePaper(selected(),slot?.name,qty,prior)
+ if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
+}
+$('minus').onclick=()=>{qty--;update('remove')}
+$('plus').onclick=()=>{qty++;update('add')}
+async function get(path){
+ const r=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)})
+ if(!r.ok)throw Error('Please try again.')
+ return r.json()
+}
+async function load(keepReceipt=false){
+ const current=++serial
+ if(keepReceipt!==true)page('load')
+ try{
+  const next=await get('/api/ticket-event')
+  if(current!==serial)return
+  event=next
+  const when=event.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):event.when
+  label(event.title,when,event.venue)
+  if(event.mode==='closed'||query.get('view')==='release'||event.window!=='open'){
+   if(event.window==='ended'){
+    $('releaseTitle').textContent='Sales have closed'
+    $('releaseMessage').textContent='Follow us for the next Houston pop-up.'
+   }
+   page('release')
+   return
+  }
+  const available=await remaining(event)
+  if(current!==serial)return
+  const live=event.mode==='live'
+  document.querySelectorAll('.mode').forEach(b=>b.textContent=live?'Houston':'Sandbox')
+  $('notice').textContent=live?'Your total includes all fees.':'Test payments only.'
+  $('privacy').textContent=live?'You’ll finish on Square. Your address and tickets arrive by email.':'Use test details only. Square will open in sandbox mode.'
+  $('waiver').textContent=event.waiver
+  $('times').replaceChildren()
+  slots=event.sessions.map((s,i)=>{
+   const el=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small')
+   input.type='radio';input.name='class';input.value=i+1
+   input.disabled=!available[i];input.onchange=()=>update('time')
+   const name=time(s.at)
+   hint.textContent=available[i]?s.duration+' min':'Sold out'
+   el.append(input,name,hint)
+   $('times').append(el)
+   return {input,name,available:available[i]}
+  })
+  const selectedSlot=slots[previous]?.available?slots[previous]:slots.find(s=>s.available)
+  if(selectedSlot)selectedSlot.input.checked=true
+  clearStamp()
+  page('choose')
+  update()
+  if(!qty)error('Check again for released seats.',load)
+ }catch{if(current===serial){page('load');$('load').hidden=true;error('We couldn’t load class availability.',load)}}
+}
+$('continue').onclick=()=>{
+ if(!qty||busy)return
+ previous=selected()
+ key=crypto.randomUUID()
+ orderKey=null
+ $('done').textContent=event.mode==='live'?'Continue to Square':'Continue to Square Sandbox'
+ form.elements.consent.checked=false
+ cue('page')
+ page('details')
+}
+function edit(){
+ if(busy)return
+ key=null
+ cue('back')
+ page('choose')
+}
+$('edit').onclick=edit
+$('back').onclick=async e=>{
+ if(busy){e.preventDefault();return}
+ if(!$('details').hidden){e.preventDefault();edit();return}
+ if(document.referrer&&new URL(document.referrer).origin===location.origin&&!ref&&new URL(document.referrer).pathname==='/'){
+  e.preventDefault();history.back()
+ }
+}
+function showReceipt(heading,info,note,action,callback){
+ clearStamp()
+ $('result').textContent=heading
+ $('receiptInfo').textContent=info
+ $('explain').textContent=note
+ $('end').hidden=!action
+ $('end').textContent=action||''
+ $('end').onclick=callback||null
+ page('receipt')
+}
+form.onsubmit=async e=>{
+ e.preventDefault()
+ if(busy||!key||!qty)return
+ busy=true
+ cue('press')
+ $('done').setAttribute('aria-busy','true')
+ $('message').parentElement.hidden=true
+ $('done').disabled=$('edit').disabled=true
+ const original=$('done').textContent
+ $('done').textContent='Checking availability…'
+ try{
+  const values=Object.fromEntries(new FormData(form))
+  const signature=JSON.stringify([values.name,values.email,values.phone])
+  if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
+  orderKey=signature
+  const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
+  const answer=await reserve(event,data)
+  if(answer.url){location.assign(answer.url);return}
+  throw Error('Could not open checkout.')
+ }catch(err){
+  if(err.status===409){await load();error(err.message)}
+  else error(err.message||'Please try again.')
+ }finally{
+  busy=false
+  $('done').removeAttribute('aria-busy')
+  $('done').disabled=$('edit').disabled=false
+  $('done').textContent=original
+ }
+}
+let attempts=0
+async function status(){
+ clearTimeout(receiptTimer)
+ if(!attempts){
+ $('receiptMode').textContent='Your reservation'
+ $('qrList').replaceChildren()
+ showReceipt('Checking payment','Waiting for Square to confirm.','')
+ }
+ try{
+  const answer=await get('/api/status?ref='+encodeURIComponent(ref))
+  const live=answer.mode==='live'
+  if(answer.title)label(answer.title,answer.date,answer.venue)
+  if(answer.status==='pending'&&++attempts<20){
+   receiptTimer=setTimeout(status,2000);return
+  }
+  const check=answer.status==='pending',paid=answer.status==='paid'
+  const text={paid:live?'You’re on the list':'Test payment confirmed',pending:'Still confirming',refunded:'Payment refunded',review:'Payment needs review'}
+  if(!text[answer.status])throw Error()
+  $('receiptMode').textContent=live?'The Pilates Social HTX':'Square Sandbox'
+  const help=live?(answer.emailed?'Your confirmation is on its way.':'For help, contact thepilatessocialhtx@gmail.com.'):'Test only. No event entry.'
+  showReceipt(text[answer.status],paid?'Show one code per person.':check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
+  if(paid){
+   stamp(answer.name)
+   for(const [index,id] of answer.ids.entries()){
+    const pass=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption')
+    img.src=answer.qrs[index];img.alt='Admission code '+(index+1)
+    caption.textContent=id;pass.append(img,caption);$('qrList').append(pass)
+   }
+  }
+ }catch{
+  showReceipt('Unable to verify','Check again before starting another checkout.','No payment is confirmed here.','Check again',status)
+ }
+}
+async function share(){
+ cue('check')
+ const url=event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
+ try{
+  if(navigator.share)await navigator.share({title,text:`Join me for ${title} in Houston? Follow The Pilates Social for ticket updates.`,url})
+  else{
+   await navigator.clipboard.writeText(title+' · '+url)
+   $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)
+  }
+ }catch(e){if(e.name!=='AbortError')window.prompt('Copy this event link',url)}
+}
+$('share').onclick=$('friend').onclick=share
+addEventListener('pageshow',e=>{if(e.persisted)ref?status():load()})
+if(ref)status()
+else if(/^\/thanks/.test(location.pathname))showReceipt('Check your inbox','Your private confirmation link is missing.','Please check with the hosts before paying again.','Back to events',()=>location.assign('/#events'))
+else load()

@@ -1,0 +1,6 @@
+html5-qrcode (bundled browser build, html5-qrcode.min.js)
+Project: https://github.com/mebjas/html5-qrcode
+License: Apache License 2.0
+
+The license file was not stored next to the bundled script in the source tree.
+Full license text: https://www.apache.org/licenses/LICENSE-2.0

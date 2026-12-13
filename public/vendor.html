@@ -1,0 +1,27 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Vendors · The Pilates Social HTX</title><link rel="icon" href="/logo.svg?v=clear1"><link rel="stylesheet" href="/guest.css">
+<style>
+body{padding:26px 16px 60px;background:linear-gradient(145deg,#fbe1e7,#fff8f6 65%)}main{animation:show .55s ease-out}
+@keyframes show{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){main{animation:none}}
+#photo{width:100%;height:clamp(150px,29svh,245px);object-fit:cover;border-radius:20px;display:block;margin:22px 0}
+h1{margin-bottom:14px;overflow-wrap:anywhere}small{letter-spacing:.17em;text-transform:uppercase;font-size:11px}
+article,form{background:#fffaf9;border:1px solid white;padding:23px;border-radius:22px;margin-top:22px;box-shadow:0 16px 38px #9626470a}
+[hidden]{display:none!important}article img{width:48px}form{text-align:left}label{display:block;font-size:14px}
+form p,#message{font-size:14px}input,select,textarea{width:100%;display:block;border:1px solid #ecd2d8;border-radius:12px;text-align:left;padding:11px;font:16px Text;color:inherit;background:white;margin:5px 0 14px}
+button.pill{color:white;background:#571229}a{border:none;background:none}p{margin:14px auto 21px}
+</style></head><body><main><img src="/ps.svg" alt="The Pilates Social"><section id="intro">
+<img id="photo" src="/december/bloom.jpg" alt="A vendor display at our December Social">
+<small>The Pilates Social · Houston</small><h1>Bring your brand</h1>
+<p>Apply for free to join a Houston Pilates pop-up or introduce your brand to our community online.</p>
+<button id="apply" class="primary">Apply as a vendor</button>
+<p id="message">Already approved? Open the private booking link from your host to reserve your spot.</p>
+<form id="pitch" hidden>
+<label>Brand name<input name="brand" autocomplete="organization" maxlength="90" required></label>
+<label>Contact email<input name="email" type="email" autocomplete="email" maxlength="160" required></label>
+<label>Instagram or website<input name="profile" placeholder="@yourbrand" maxlength="180" required></label>
+<label>Interested in<select name="interest"><option>Pop-up and website</option><option>Pop-up only</option><option>Website feature only</option></select></label>
+<label>What would you bring?<textarea name="offer" rows="2" required maxlength="500"></textarea></label>
+<p>Our team will review your application and contact you by email before confirming a spot or publishing a feature.</p>
+<button class="pill wide">Submit application</button>
+</form></section>
+<article id="invitation" hidden><small>Vendor invitation</small><h1 id="brand">Opening your invitation…</h1><p id="details"></p><p id="terms"></p><button class="primary" id="reserve" hidden>Reserve my spot</button></article>
+<p role="status" id="response"></p><a href="/">The Pilates Social ↗</a></main><script src="/vendor-page.js"></script></body></html>
