@@ -59,8 +59,8 @@ header{inset:0 var(--edge) auto;justify-content:space-between;padding-top:calc(3
 #event{position:relative;height:100vh;height:100dvh;min-height:510px;overflow:hidden;touch-action:pan-y pinch-zoom}
 .eyebrow{font-size:11px;letter-spacing:.23em}
 h1,h2{font:500 min(8.55vw,15dvh)/.96 House,Georgia,serif;letter-spacing:-.066em}
-h1{margin:3.5dvh 0 0}
-h1 i{display:block;font:normal 1.04em/.94 Pen,cursive;letter-spacing:-.036em;transform:rotate(-6deg);margin:-.045em 0 .08em}
+:is(h1,h2:where(.subhead)){margin:3.5dvh 0 0}
+:is(h1,h2:where(.subhead)) i{display:block;font:normal 1.04em/.94 Pen,cursive;letter-spacing:-.036em;transform:rotate(-6deg);margin:-.045em 0 .08em}
 .scene h2{margin:18px 0}
 .outline{margin-top:3.4dvh}
 dialog{border:0;max-width:100%;width:min(490px,100%);max-height:92dvh;padding:45px 36px 34px;background:var(--paper);color:var(--ink);overscroll-behavior:contain}
@@ -116,7 +116,7 @@ h3{font-size:15px;margin:21px 0 10px}
  .items{margin-top:15px}
  .items :is(button,a){padding:9px 0;font-size:26px}
  #love .letter{width:min(72vw,40dvh)}
- h1{margin-top:1.5dvh}
+ :is(h1,h2:where(.subhead)){margin-top:1.5dvh}
  .outline{margin-top:1dvh}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -155,45 +155,45 @@ a.outline{display:inline-flex;align-items:center;height:44px}
 .scene{width:43%;left:23%;top:51%}
 [data-layout=left] .scene{left:78%}
 [data-layout=center] .scene{left:50%;width:100%;top:31%}
-[data-layout=center] h1{font-size:min(8vw,11dvh);margin:2.3dvh 0 0}
-[data-layout=center] h1 i{display:inline-block;margin-left:.09em}
+[data-layout=center] :is(h1,h2:where(.subhead)){font-size:min(8vw,11dvh);margin:2.3dvh 0 0}
+[data-layout=center] :is(h1,h2:where(.subhead)) i{display:inline-block;margin-left:.09em}
 [data-layout=center] .outline{margin-top:2dvh}
 .copy{margin:3.3dvh auto 0;font-size:clamp(15px,1.15vw,18px);max-width:min(34vw,390px);line-height:1.55;text-wrap:balance}
-.inside h1{font-size:min(7.5vw,12dvh)}
+.inside :is(h1,h2:where(.subhead)){font-size:min(7.5vw,12dvh)}
 .inside .outline{margin-top:2dvh}
-.inside[data-layout=center] h1{font-size:min(7vw,9dvh)}
+.inside[data-layout=center] :is(h1,h2:where(.subhead)){font-size:min(7vw,9dvh)}
 .inside[data-layout=center] .copy{max-width:min(600px,72vw);margin-top:2dvh}
 .inside[data-layout=center] figure:last-child{top:76%;width:min(55vw,60dvh)}
 @media(prefers-reduced-motion:no-preference){.inside .scene>div{animation:fade .65s both}}
 @media(max-width:950px){#menu{display:flex}.wideNav{display:none}}
 @media(max-aspect-ratio:11/10){
  #event .scene{width:96%;left:50%;top:31%}
- #event h1{font-size:min(18vw,9.2dvh);margin-top:2.5dvh}
+ #event :is(h1,h2:where(.subhead)){font-size:min(18vw,9.2dvh);margin-top:2.5dvh}
  #event .studio figure{left:50%;top:71%;width:min(98vw,63dvh)}
  #event .studio figure:nth-child(3){top:32%;width:min(96vw,56dvh)}
  #event[data-layout=left] .scene{top:72%}
  #event[data-layout=center] .scene{top:30%}
- #event[data-layout=center] h1{font-size:min(16vw,8.6dvh)}
+ #event[data-layout=center] :is(h1,h2:where(.subhead)){font-size:min(16vw,8.6dvh)}
  #event .outline{margin-top:1.8dvh}
  #event.inside .scene{top:34%}
  #event.inside[data-layout=left] .scene{top:72%}
- #event.inside h1{font-size:min(15vw,7.2dvh)}
+ #event.inside :is(h1,h2:where(.subhead)){font-size:min(15vw,7.2dvh)}
  #event.inside .studio figure:not(:nth-child(3)){top:76%;width:min(95vw,55dvh)}
  #event.inside .studio figure:nth-child(3){top:31%;width:min(94vw,52dvh)}
  #event .copy{font-size:clamp(14px,1.9dvh,17px);max-width:min(88vw,420px);margin-top:2dvh;line-height:1.42}
  .archive{margin-top:1dvh;font-size:13px}
 }
 @media(max-height:680px) and (orientation:portrait){
- #event.inside h1{font-size:6.5dvh;margin-top:1.6dvh}
- #event.inside h1 i{display:inline-block;margin-left:4px}
+ #event.inside :is(h1,h2:where(.subhead)){font-size:6.5dvh;margin-top:1.6dvh}
+ #event.inside :is(h1,h2:where(.subhead)) i{display:inline-block;margin-left:4px}
  #event.inside .scene{top:35%}
  #event.inside .outline{margin-top:1dvh}
  #event .copy{font-size:13px}
 }
 @media(max-height:520px) and (orientation:landscape){
  #event .copy{font-size:12px;display:block}
- #event.inside h1{font-size:10dvh}
- #event.inside h1 i{display:inline-block;margin-left:5px}
+ #event.inside :is(h1,h2:where(.subhead)){font-size:10dvh}
+ #event.inside :is(h1,h2:where(.subhead)) i{display:inline-block;margin-left:5px}
  #event.inside .scene{top:56%}
  #event.inside[data-layout=center] .scene{left:26%;width:47%}
  #event.inside[data-layout=center] .copy{max-width:90%}
@@ -289,50 +289,50 @@ footer a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 .studio .reformer:before{height:24%;bottom:11%;left:1%;right:-8%;transform:rotate(-22deg);background:radial-gradient(ellipse,#79383444,transparent 68%)}
 .studio .reformer img{filter:drop-shadow(9px 13px 9px #63201b2e)}
 [data-layout=diagonal] #cover{left:74%;top:43%;width:46%}
-[data-layout=diagonal] h1{font-size:min(9vw,14svh)}
-[data-layout=diagonal] h1 i{margin-left:.25em}
+[data-layout=diagonal] :is(h1,h2:where(.subhead)){font-size:min(9vw,14svh)}
+[data-layout=diagonal] :is(h1,h2:where(.subhead)) i{margin-left:.25em}
 #event:not(.inside) .studio figure:nth-child(3){top:64%;left:30%}
 #event:not(.inside)[data-layout=left] #cover{top:45%;left:76%}
 @media(max-aspect-ratio:11/10){
  #event .studio figure.reformer{width:min(83vw,54svh);left:56%;top:67%}
  #event[data-layout=diagonal] #cover{left:8%;top:27%;width:84%;text-align:left;transform:translateY(-50%)}
- #event[data-layout=diagonal] h1{font-size:min(15vw,7.2svh);margin:1.8svh 0 0}
- #event[data-layout=diagonal] h1 i{margin-left:.28em;transform-origin:30% 50%}
+ #event[data-layout=diagonal] :is(h1,h2:where(.subhead)){font-size:min(15vw,7.2svh);margin:1.8svh 0 0}
+ #event[data-layout=diagonal] :is(h1,h2:where(.subhead)) i{margin-left:.28em;transform-origin:30% 50%}
  #event[data-layout=diagonal] .outline{margin-top:1.1svh}
  #event:not(.inside) .studio figure:nth-child(3){left:47%;top:33%;width:min(89vw,55svh)}
  #event:not(.inside)[data-layout=left] #cover{left:58%;top:72%;width:80%}
  #event:not(.inside) .studio figure:last-child{top:56%;width:min(90vw,56svh)}
  #event:not(.inside)[data-layout=center] #cover{top:23%}
  #event:not(.inside)[data-layout=center] .outline{position:absolute;top:calc(50% + 61svh);left:50%;transform:translateX(-50%);margin:0;white-space:nowrap}
- #event:not(.inside)[data-layout=center] h1{font-size:min(15vw,7.5svh)}
+ #event:not(.inside)[data-layout=center] :is(h1,h2:where(.subhead)){font-size:min(15vw,7.5svh)}
  #event:not(.inside) .studio figure:first-child{width:min(96vw,61svh);left:50%;top:72%}
 }
 /* Independent motion layers. Preserve each layout's rotation and alignment. */
-#cover h1 span{display:inline-block}
-#cover h1 i{transform-origin:40% 55%}
+#cover :is(h1,h2:where(.subhead)) span{display:inline-block}
+#cover :is(h1,h2:where(.subhead)) i{transform-origin:40% 55%}
 #event .studio figure,#event .studio img{transition:none}
 #event .studio img{transform:none}
 #event .studio figure{transform-origin:center 72%}
 #event .studio .reformer{transform-origin:50% 60%}
-#event[data-layout=right] h1 i,#valentine h2 i{font-size:.77em;line-height:1.18;white-space:nowrap}
+#event[data-layout=right] :is(h1,h2:where(.subhead)) i,#valentine h2 i{font-size:.77em;line-height:1.18;white-space:nowrap}
 #love .card b{font-size:8cqw;white-space:nowrap}
 @media(max-height:680px) and (orientation:portrait){
- #event.inside[data-layout=right] h1 i{display:block}
+ #event.inside[data-layout=right] :is(h1,h2:where(.subhead)) i{display:block}
 }
 /* Each campaign has its own lettering. */
-h1[data-type]{position:relative}
-#event h1[data-type=machine]{font:400 min(5.2vw,8.5svh)/1.1 Text,sans-serif;text-transform:uppercase;letter-spacing:-.055em}
-#event h1[data-type=machine] span{display:flex;align-items:center;justify-content:center;gap:.9em;font:400 .29em/1 Text,sans-serif;letter-spacing:.4em;margin:0 auto .7em}
+:is(h1,h2:where(.subhead))[data-type]{position:relative}
+#event :is(h1,h2:where(.subhead))[data-type=machine]{font:400 min(5.2vw,8.5svh)/1.1 Text,sans-serif;text-transform:uppercase;letter-spacing:-.055em}
+#event :is(h1,h2:where(.subhead))[data-type=machine] span{display:flex;align-items:center;justify-content:center;gap:.9em;font:400 .29em/1 Text,sans-serif;letter-spacing:.4em;margin:0 auto .7em}
 [data-type=machine] span:before,[data-type=machine] span:after{content:'';width:2.9em;height:1px;background:currentColor}
-#event h1[data-type=machine] i{font:inherit;display:block;transform:none;letter-spacing:inherit;margin:0}
-#event h1[data-type=mat]{font-size:min(12vw,20svh);margin:2.5svh auto 0}
-#event h1[data-type=mat] span{display:block;font:italic .36em/1.15 Georgia,serif;letter-spacing:-.045em}
-#event h1[data-type=mat] i{font:500 1em/.9 House,serif;text-transform:uppercase;letter-spacing:-.085em;transform:none;margin:0 .06em 0 0;display:block}
-#event h1[data-type=social]{display:flex;align-items:baseline;justify-content:center;gap:.12em;letter-spacing:-.045em}
-#event h1[data-type=social] span{font:normal .74em/1 Pen,cursive;transform:rotate(-10deg);letter-spacing:-.02em}
-#event h1[data-type=social] i{position:relative;display:inline-block;font:500 1em/.91 House,serif;transform:none;letter-spacing:-.062em;margin:0}
+#event :is(h1,h2:where(.subhead))[data-type=machine] i{font:inherit;display:block;transform:none;letter-spacing:inherit;margin:0}
+#event :is(h1,h2:where(.subhead))[data-type=mat]{font-size:min(12vw,20svh);margin:2.5svh auto 0}
+#event :is(h1,h2:where(.subhead))[data-type=mat] span{display:block;font:italic .36em/1.15 Georgia,serif;letter-spacing:-.045em}
+#event :is(h1,h2:where(.subhead))[data-type=mat] i{font:500 1em/.9 House,serif;text-transform:uppercase;letter-spacing:-.085em;transform:none;margin:0 .06em 0 0;display:block}
+#event :is(h1,h2:where(.subhead))[data-type=social]{display:flex;align-items:baseline;justify-content:center;gap:.12em;letter-spacing:-.045em}
+#event :is(h1,h2:where(.subhead))[data-type=social] span{font:normal .74em/1 Pen,cursive;transform:rotate(-10deg);letter-spacing:-.02em}
+#event :is(h1,h2:where(.subhead))[data-type=social] i{position:relative;display:inline-block;font:500 1em/.91 House,serif;transform:none;letter-spacing:-.062em;margin:0}
 .signature{position:absolute;left:0;bottom:-.23em;width:106%;height:auto;color:#ab3855;stroke-width:1.65;stroke-linecap:round;overflow:visible}
-#event h1[data-type=social]+.outline{margin-top:4.8svh}
+#event :is(h1,h2:where(.subhead))[data-type=social]+.outline{margin-top:4.8svh}
 .fizz{position:absolute;top:10%;left:87%;width:13%;height:.8em;pointer-events:none}
 .fizz b{position:absolute;bottom:0;border:1px solid #ae6337bb;box-shadow:inset 1px 1px 1px #fff9df,0 0 5px #ffe6bc;aspect-ratio:1;border-radius:50%;opacity:0}
 @keyframes bubbles{0%{opacity:0;transform:translate(0,0) scale(.4)}26%,60%{opacity:.9}100%{opacity:0;transform:translate(7px,-9svh) scale(1.12)}}
@@ -343,30 +343,30 @@ h1[data-type]{position:relative}
  .fizz b{animation:bubbles 3.4s calc(.28s + var(--n)*.32s) infinite ease-in-out}
  .signature path{stroke-dasharray:1;animation:sign .95s .78s both cubic-bezier(.33,.1,.2,1)}
  [data-type=machine] span:before,[data-type=machine] span:after{animation:rail 1s .45s both ease-out}
- #event h1[data-type=machine] i{animation:expandWord 1.25s .26s both cubic-bezier(.17,.8,.24,1)}
+ #event :is(h1,h2:where(.subhead))[data-type=machine] i{animation:expandWord 1.25s .26s both cubic-bezier(.17,.8,.24,1)}
 }
 @media(max-aspect-ratio:11/10){
- #event h1[data-type=machine]{font-size:min(12.6vw,7.65svh);margin-top:2.3svh}
- #event h1[data-type=machine] span{justify-content:flex-start}
- #event h1[data-type=machine] span:before{display:none}
- #event h1[data-type=mat]{font-size:min(25vw,12.2svh)}
- #event.inside h1[data-type=mat]{font-size:min(19vw,9svh)}
- #event:not(.inside) h1[data-type=social]+.outline{margin-top:0}
+ #event :is(h1,h2:where(.subhead))[data-type=machine]{font-size:min(12.6vw,7.65svh);margin-top:2.3svh}
+ #event :is(h1,h2:where(.subhead))[data-type=machine] span{justify-content:flex-start}
+ #event :is(h1,h2:where(.subhead))[data-type=machine] span:before{display:none}
+ #event :is(h1,h2:where(.subhead))[data-type=mat]{font-size:min(25vw,12.2svh)}
+ #event.inside :is(h1,h2:where(.subhead))[data-type=mat]{font-size:min(19vw,9svh)}
+ #event:not(.inside) :is(h1,h2:where(.subhead))[data-type=social]+.outline{margin-top:0}
  .fizz{left:89%;width:9%}
 }
-#cover h1 i{white-space:nowrap}
-#cover h1 em{font:italic .47em/1 Georgia,serif;letter-spacing:-.05em;text-transform:none;vertical-align:middle}
-#event #cover h1[data-type=machine]{font-size:min(5.9vw,9.2svh)}
-#event #cover h1[data-type=machine] span{font-size:.34em;letter-spacing:.26em}
-#event #cover h1[data-type=mat]{font-size:min(8.2vw,14svh)}
-#event #cover h1[data-type=mat] span{font-size:.56em}
-#event #cover h1[data-type=mat] i{margin-top:.09em}
-#event #cover h1[data-type=social]{font-size:min(8vw,10svh);gap:.23em}
+#cover :is(h1,h2:where(.subhead)) i{white-space:nowrap}
+#cover :is(h1,h2:where(.subhead)) em{font:italic .47em/1 Georgia,serif;letter-spacing:-.05em;text-transform:none;vertical-align:middle}
+#event #cover :is(h1,h2:where(.subhead))[data-type=machine]{font-size:min(5.9vw,9.2svh)}
+#event #cover :is(h1,h2:where(.subhead))[data-type=machine] span{font-size:.34em;letter-spacing:.26em}
+#event #cover :is(h1,h2:where(.subhead))[data-type=mat]{font-size:min(8.2vw,14svh)}
+#event #cover :is(h1,h2:where(.subhead))[data-type=mat] span{font-size:.56em}
+#event #cover :is(h1,h2:where(.subhead))[data-type=mat] i{margin-top:.09em}
+#event #cover :is(h1,h2:where(.subhead))[data-type=social]{font-size:min(8vw,10svh);gap:.23em}
 #cover [data-type=social] .signature{width:80%;left:19%}
 @media(max-aspect-ratio:11/10){
- #event #cover h1[data-type=machine]{font-size:min(12.8vw,7.6svh)}
- #event #cover h1[data-type=mat]{font-size:min(15vw,9.5svh)}
- #event #cover h1[data-type=social]{font-size:min(12vw,6.7svh)}
+ #event #cover :is(h1,h2:where(.subhead))[data-type=machine]{font-size:min(12.8vw,7.6svh)}
+ #event #cover :is(h1,h2:where(.subhead))[data-type=mat]{font-size:min(15vw,9.5svh)}
+ #event #cover :is(h1,h2:where(.subhead))[data-type=social]{font-size:min(12vw,6.7svh)}
 }
 /* Center the February still life between the headline and invitation. */
 #event:not(.inside) .studio figure:first-child{width:min(60vw,63svh);left:50%;top:61%}
@@ -374,21 +374,21 @@ h1[data-type]{position:relative}
 #event .studio figure:first-child img{filter:drop-shadow(6px 10px 10px #65262616)}
 #event:not(.inside)[data-layout=right] #cover{inset:0;transform:none;width:100%;height:100%;pointer-events:none}
 #event[data-layout=right] #cover .eyebrow{position:absolute;top:17%;left:0;width:100%}
-#event[data-layout=right] #cover h1{position:absolute;left:50%;top:29%;transform:translate(-50%,-50%);width:max-content;margin:0;font-size:min(8vw,11.8svh);white-space:nowrap}
-#event[data-layout=right] #cover h1 i{display:inline-block;transform:rotate(-5deg);margin:0 0 0 .07em;font-size:.92em}
+#event[data-layout=right] #cover :is(h1,h2:where(.subhead)){position:absolute;left:50%;top:29%;transform:translate(-50%,-50%);width:max-content;margin:0;font-size:min(8vw,11.8svh);white-space:nowrap}
+#event[data-layout=right] #cover :is(h1,h2:where(.subhead)) i{display:inline-block;transform:rotate(-5deg);margin:0 0 0 .07em;font-size:.92em}
 #event[data-layout=right] #cover .fizz{left:100%;width:6%}
 #event[data-layout=right] #reveal{position:absolute;left:50%;top:90%;transform:translate(-50%,-50%);margin:0;white-space:nowrap;pointer-events:auto}
 #release img{object-fit:contain;background:#f9d7cf;padding:14px}
 @media(max-aspect-ratio:11/10){
  #event:not(.inside) .studio figure:first-child{width:min(98vw,58svh);top:64%}
  #event[data-layout=right] #cover .eyebrow{top:15%}
- #event[data-layout=right] #cover h1{top:30%;font-size:min(19.5vw,10.2svh)}
- #event[data-layout=right] #cover h1 i{display:block;font-size:.77em;margin:0}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)){top:30%;font-size:min(19.5vw,10.2svh)}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)) i{display:block;font-size:.77em;margin:0}
  #event[data-layout=right] #cover .fizz{width:10%}
 }
 @media(max-height:520px) and (orientation:landscape){
  #event:not(.inside) .studio figure:first-child{width:51svh;top:58%}
- #event[data-layout=right] #cover h1{top:29%;font-size:9svh}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)){top:29%;font-size:9svh}
  #event[data-layout=right] #cover .eyebrow{top:16%}
  #event[data-layout=right] #reveal{top:83%}
 }
@@ -420,7 +420,7 @@ h1[data-type]{position:relative}
 @media(max-aspect-ratio:11/10){
  #event.inside[data-layout=right] .studio figure:first-child{top:77%;width:min(88vw,50svh);left:50%}
  #event.inside #upcoming{top:34%}
- #event.inside #upcoming h1{font-size:min(15vw,7svh)}
+ #event.inside #upcoming :is(h1,h2:where(.subhead)){font-size:min(15vw,7svh)}
  #event.inside #upcoming .copy{margin:1.4svh auto 0}
  #upcoming .secondary{margin-top:0}
  #event.inside #upcoming .outline{margin-top:1svh}
@@ -455,7 +455,7 @@ h1[data-type]{position:relative}
 #event .studio figure.lifting:before{opacity:.58;scale:.9}
 #event .studio figure:first-child:after{content:'';position:absolute;width:5%;aspect-ratio:1;left:55.6%;top:30.5%;background:white;clip-path:polygon(50% 0,55% 43%,100% 50%,55% 57%,50% 100%,45% 57%,0 50%,45% 43%);opacity:0;pointer-events:none}
 #event .studio figure:first-child.lifting:after{display:none}
-#event[data-layout=right] #cover h1.eventMark{font-size:min(13vw,13.5svh);top:29%;line-height:.84;letter-spacing:-.07em;color:#74132c}
+#event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{font-size:min(13vw,13.5svh);top:29%;line-height:.84;letter-spacing:-.07em;color:#74132c}
 #event[data-layout=right] #cover .eyebrow{top:14%}
 .eventMark .nameLine,.eventMark .toastLine{display:block;white-space:nowrap}
 .eventMark .nameLine b{display:inline-block;font:inherit;letter-spacing:inherit}
@@ -480,15 +480,15 @@ h1[data-type]{position:relative}
 }
 @keyframes liftIn{from{scale:.93;translate:0 24px}to{scale:1;translate:0 0}}
 @media(max-aspect-ratio:11/10){
- #event[data-layout=right] #cover h1.eventMark{font-size:min(22vw,11svh);top:29%}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{font-size:min(22vw,11svh);top:29%}
  #event:not(.inside) .studio figure:first-child{width:min(99vw,56svh);top:63%}
- #event.inside #upcoming h1.eventMark,#valentine .eventMark{font-size:min(16vw,7.8svh)}
+ #event.inside #upcoming :is(h1,h2:where(.subhead)).eventMark,#valentine .eventMark{font-size:min(16vw,7.8svh)}
  .motionWord{top:max(28%,calc(55% - 48vw));font-size:min(40vw,22svh)}
  .motionWord:nth-child(2){top:max(36%,calc(57% - 30vw));font-size:min(43vw,23svh)}
  .motionWord:last-child{top:max(34%,calc(56% - 36vw));font-size:min(28vw,15svh)}
 }
 @media(max-height:510px) and (orientation:landscape){
- #event[data-layout=right] #cover h1.eventMark{font-size:10svh}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{font-size:10svh}
  #event:not(.inside) .studio figure:first-child{width:49svh;top:59%}
 }
 
@@ -508,7 +508,7 @@ footer .monogram{margin-bottom:12px;width:54px}
 footer a small{font:9px Text;letter-spacing:.38em;margin:7px 0 0 .38em}
 footer :is(a:not(:first-child),button){display:flex;align-items:center;min-height:44px;font:11px Text;letter-spacing:.12em;text-transform:uppercase}
 footer :is(a,button):hover{color:#ab2042}
-#event.inside h1,#valentine h2,dialog h2{color:#75152c}
+#event.inside :is(h1,h2:where(.subhead)),#valentine h2,dialog h2{color:#75152c}
 #event.inside .copy{line-height:1.5;text-wrap:balance}
 #event.inside #upcoming{left:24%;width:45%}
 #updates{margin:3svh auto 0;min-width:200px;padding:0 32px}
@@ -521,7 +521,7 @@ footer :is(a,button):hover{color:#ab2042}
 #event.inside[data-layout=center] figure:last-child{top:76%;width:min(65vw,62svh)}
 body[data-page="4"] #event.inside #story{left:28%;width:48%;top:52%}
 body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79svh);top:55%}
-#story h1 i{display:block;margin:.04em auto .19em;color:#9e2845}
+#story :is(h1,h2:where(.subhead)) i{display:block;margin:.04em auto .19em;color:#9e2845}
 #story .copy{width:85%}
 #details,#sharing,#booking:has(#release:not([hidden])){background:linear-gradient(155deg,#fbe0dc,#fff8f2 74%)}
 #sharing h2,#details h2{text-align:center;font-size:clamp(40px,6vw,54px)}
@@ -548,9 +548,9 @@ body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79sv
 @media(max-aspect-ratio:11/10){
  #event.inside #upcoming,body[data-page="4"] #event.inside #story,#event.inside[data-layout=center] .scene{left:50%;top:35%;width:96%}
  #event.inside[data-layout=center] figure:last-child,body[data-page="4"] #event.inside figure:last-child{top:76%;left:50%;width:min(94vw,54svh)}
- #event.inside[data-layout=center] h1{font-size:min(15vw,7.6svh)}
- #story h1 i{display:inline-block;margin-left:.09em}
- #event.inside #upcoming h1.eventMark{font-size:min(20vw,9.2svh)}
+ #event.inside[data-layout=center] :is(h1,h2:where(.subhead)){font-size:min(15vw,7.6svh)}
+ #story :is(h1,h2:where(.subhead)) i{display:inline-block;margin-left:.09em}
+ #event.inside #upcoming :is(h1,h2:where(.subhead)).eventMark{font-size:min(20vw,9.2svh)}
  #updates{margin-top:2.2svh;min-height:46px}
  #event.inside .copy{max-width:84vw;font-size:clamp(13px,1.86svh,16px)}
 }
@@ -559,7 +559,7 @@ body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79sv
  #drawer>.monogram{top:14px;width:38px}
  #drawer .sub{padding-top:4px}
  #event.inside .copy{line-height:1.35}
- #event.inside #upcoming h1.eventMark{margin-top:1.5svh}
+ #event.inside #upcoming :is(h1,h2:where(.subhead)).eventMark{margin-top:1.5svh}
  #updates{margin-top:1.4svh;min-height:44px}
 }
 @media(max-height:510px) and (orientation:landscape){
@@ -572,11 +572,11 @@ body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79sv
 @media(prefers-reduced-motion:no-preference){
  #event.inside .scene>div{animation:none}
  #event.inside .scene>div>*,#drawer[open] .items>*,#release>*,#details details[open] p,#valentine.inView>*,footer .monogram{animation:unfurl .82s cubic-bezier(.16,1,.3,1) backwards}
- #event.inside .scene h1,#drawer .items>:nth-child(2),#release .eyebrow{animation-delay:.07s}
+ #event.inside .scene :is(h1,h2:where(.subhead)),#drawer .items>:nth-child(2),#release .eyebrow{animation-delay:.07s}
  #event.inside .scene .copy,#drawer .items>:nth-child(3),#release p{animation-delay:.14s}
  #event.inside .scene :is(.outline,.pill,.secondary),#drawer .items>:nth-child(n+4),#release .pill{animation-delay:.21s}
  #event.inside .studio figure.shown{animation:unfurl 1.04s .05s cubic-bezier(.17,.85,.21,1) backwards}
- #event.inside #story h1 i{animation:etch 1.12s .2s both}
+ #event.inside #story :is(h1,h2:where(.subhead)) i{animation:etch 1.12s .2s both}
  #valentine:not(.inView) .eventMark :is(b,.toastLine,em){animation:none}
  #valentine.inView .mail{animation-duration:1.25s}
 }
@@ -616,7 +616,7 @@ footer{padding-right:max(9vw,110px)}
 body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url(houston.svg) 60% 82% / max(100vw,115svh) auto no-repeat;opacity:.22;mask-image:linear-gradient(to right,transparent 12%,black 66%),linear-gradient(black 59%,transparent 81%);mask-composite:intersect}
 #vendors{min-height:100svh;background:linear-gradient(118deg,#fce2dd,#efbbb6);display:flex;align-items:center;justify-content:space-evenly;padding:110px 6vw 74px;overflow:hidden}
 .vendorIntro{text-align:center;width:42%}
-.vendorIntro h1{font-size:min(9vw,13svh);color:#75152c;margin:24px 0 0}
+.vendorIntro :is(h1,h2:where(.subhead)){font-size:min(9vw,13svh);color:#75152c;margin:24px 0 0}
 .vendorIntro i{color:#a31d44;margin:0 auto .27em}
 #apply{margin:28px auto 0;padding:0 30px}
 .prints{position:relative;width:min(42vw,68svh);aspect-ratio:1}
@@ -657,7 +657,7 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
 @media(max-aspect-ratio:11/10){
  #vendors{flex-direction:column;padding:calc(90px + env(safe-area-inset-top)) 4vw 68px;gap:24px}
  .vendorIntro{width:100%}
- .vendorIntro h1{font-size:min(14vw,8svh);margin-top:16px}
+ .vendorIntro :is(h1,h2:where(.subhead)){font-size:min(14vw,8svh);margin-top:16px}
  .vendorIntro i{display:inline-block;margin:0 0 0 .15em}
  .vendorIntro .copy{max-width:min(83vw,385px);font-size:15px;margin-top:18px}
  #apply{min-height:46px;margin-top:18px}
@@ -669,7 +669,7 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
  .mail .flap:after{animation:twinkle 4s infinite}
  .city{animation:cityRise 1.65s .14s both}
  .vendorIntro>*,.prints img{animation:unfurl 1s cubic-bezier(.16,1,.3,1) backwards}
- .vendorIntro h1,.prints img:first-child{animation-delay:.12s}
+ .vendorIntro :is(h1,h2:where(.subhead)),.prints img:first-child{animation-delay:.12s}
  .vendorIntro .copy,.prints img:last-child{animation-delay:.22s}
  #apply{animation-delay:.32s}
 }
@@ -677,20 +677,20 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
 #event:not(.inside) .studio figure:first-child:before{inset:auto 10% 6% 8%;height:9%;opacity:.53}
 #event:not(.inside) .studio figure:first-child:after{left:75%;top:5%;width:4%}
 #event[data-layout=right] #cover .eyebrow{top:15.7%;letter-spacing:.21em;font-size:clamp(9px,2.42vw,11px)}
-#event[data-layout=right] #cover h1.eventMark{top:29.6%;font-size:min(24vw,12.7svh)}
+#event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{top:29.6%;font-size:min(24vw,12.7svh)}
 #cover .eventMark .toastLine{font-size:.33em;margin-top:.27em}
 #event.inside .studio figure:first-child{aspect-ratio:1.5}
 #classes .choices{display:grid;grid-template-columns:repeat(2,1fr)}
 #classes .choices label:has(:disabled){opacity:.52}
-#event[data-layout=right] #cover h1.customName,#event.inside #upcoming h1.customName,#classes h2.customName,#release h2.customName{white-space:normal;font:500 min(9vw,6.4svh)/1 House;max-width:92%;width:100%;text-wrap:balance;overflow-wrap:anywhere;margin-inline:auto}
+#event[data-layout=right] #cover :is(h1,h2:where(.subhead)).customName,#event.inside #upcoming :is(h1,h2:where(.subhead)).customName,#classes h2.customName,#release h2.customName{white-space:normal;font:500 min(9vw,6.4svh)/1 House;max-width:92%;width:100%;text-wrap:balance;overflow-wrap:anywhere;margin-inline:auto}
 .customName .nameLine{white-space:normal}
 @media(max-aspect-ratio:11/10){
- #event[data-layout=right] #cover h1.eventMark{top:30%;font-size:min(24vw,11.3svh)}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{top:30%;font-size:min(24vw,11.3svh)}
  #event:not(.inside) .studio figure:first-child{width:min(91vw,50svh);top:64%}
 }
 @media(max-height:510px) and (orientation:landscape){
  #event[data-layout=right] #cover .eyebrow{top:20%}
- #event[data-layout=right] #cover h1.eventMark{top:34%;font-size:10svh}
+ #event[data-layout=right] #cover :is(h1,h2:where(.subhead)).eventMark{top:34%;font-size:10svh}
  #event:not(.inside) .studio figure:first-child{width:49svh;top:70%}
 }
 
@@ -729,13 +729,13 @@ header.dark .access{background:var(--blush);color:var(--ink)}
 .inside #discover{display:none}
 #event:not(.inside)[data-layout] #cover{text-align:center}
 #event:not(.inside)[data-layout] #cover .eyebrow{position:absolute;inset:17% 0 auto;text-align:center;width:100%;margin:0;font:500 clamp(9px,.81vw,12px)/1.3 Text;letter-spacing:.24em}
-#event:not(.inside)[data-layout] #cover h1{position:absolute;left:50%;top:32%;width:max-content;margin:0;transform:translate(-50%,-50%);font:500 min(19vw,15.2svh)/.86 House;color:#761631;letter-spacing:-.072em;white-space:nowrap}
-#event:not(.inside)[data-layout] #cover h1.customName{max-width:88%;font-size:min(8vw,7svh);white-space:normal}
+#event:not(.inside)[data-layout] #cover :is(h1,h2:where(.subhead)){position:absolute;left:50%;top:32%;width:max-content;margin:0;transform:translate(-50%,-50%);font:500 min(19vw,15.2svh)/.86 House;color:#761631;letter-spacing:-.072em;white-space:nowrap}
+#event:not(.inside)[data-layout] #cover :is(h1,h2:where(.subhead)).customName{max-width:88%;font-size:min(8vw,7svh);white-space:normal}
 :is(#cover,#upcoming,#release,#classes) .eventMark .toastLine{font:400 .55em/1 Pen;letter-spacing:-.035em;text-transform:none;transform:rotate(-5deg);margin:-.04em 0 0 1.23em;color:#9f2545}
 :is(#cover,#upcoming,#release,#classes) .eventMark .toastLine em{font:inherit;display:inline-block;vertical-align:baseline;transform:none;color:inherit;margin:0}
 #cover .eventMark .nameLine b{animation:none}
-#event .backtype .motionWord,#event #cover h1{opacity:0;translate:0 -12px;animation:none;transition:opacity .32s ease,translate .52s var(--settle)}
-#event .backtype .current,#event #cover h1.current{opacity:1;translate:0 0;transition:opacity .52s .15s,translate var(--reveal) .09s var(--settle)}
+#event .backtype .motionWord,#event #cover :is(h1,h2:where(.subhead)){opacity:0;translate:0 -12px;animation:none;transition:opacity .32s ease,translate .52s var(--settle)}
+#event .backtype .current,#event #cover :is(h1,h2:where(.subhead)).current{opacity:1;translate:0 0;transition:opacity .52s .15s,translate var(--reveal) .09s var(--settle)}
 #event .motionWord{top:34%;color:#781830;font-size:min(34vw,31svh)}
 #event .motionWord:nth-child(2){top:36%;font-size:min(38vw,34svh);color:#91203c}
 #event .motionWord:last-child{top:35%;font-size:min(25vw,26svh)}
@@ -747,11 +747,11 @@ header.dark .access{background:var(--blush);color:var(--ink)}
 @media(prefers-reduced-motion:no-preference){
  #event:not(.inside) .studio figure:not(.shown){opacity:0;translate:calc(var(--direction)* -14px) -4px;scale:.977;transition:opacity .38s ease-in-out,scale .62s ease,translate .62s ease}
  #event:not(.inside) .studio figure.shown{animation:arrive var(--reveal) var(--settle) backwards;transition:opacity var(--cross) .12s ease-in-out;opacity:1}
- #event #cover h1.current .nameLine b{animation:letterRise .74s var(--settle) calc(.07s + var(--order)*.029s) backwards}
- #event #cover h1.current .toastLine{animation:inkOn .84s .28s var(--settle) backwards}
- #event.inside .scene>div,.inside .scene h1,.inside .scene h1>*{animation:none}
+ #event #cover :is(h1,h2:where(.subhead)).current .nameLine b{animation:letterRise .74s var(--settle) calc(.07s + var(--order)*.029s) backwards}
+ #event #cover :is(h1,h2:where(.subhead)).current .toastLine{animation:inkOn .84s .28s var(--settle) backwards}
+ #event.inside .scene>div,.inside .scene :is(h1,h2:where(.subhead)),.inside .scene :is(h1,h2:where(.subhead))>*{animation:none}
  #event.inside .scene>div>*,.vendorIntro>*,#drawer[open] .items>*,dialog[open]:not(#drawer,#love,#album)>h2{animation:unfurl .72s var(--settle) backwards}
- :is(.scene,.vendorIntro)>div>h1,#drawer[open] .items>*{animation-delay:.06s}
+ :is(.scene,.vendorIntro)>div>:is(h1,h2:where(.subhead)),#drawer[open] .items>*{animation-delay:.06s}
  #event.inside .scene>div>.copy,.vendorIntro .copy,#drawer[open] .items>:nth-child(n+4){animation-delay:.13s}
  #event.inside .scene>div>:is(button,a,.secondary),#apply,#drawer[open] .items>:nth-child(n+7){animation-delay:.2s}
  #event.inside .studio figure.shown,.prints img{animation:arrive var(--reveal) var(--settle) backwards}
@@ -764,7 +764,7 @@ header.dark .access{background:var(--blush);color:var(--ink)}
 @keyframes depart{to{opacity:0}}
 @keyframes appear{from{opacity:0}}
 @media(max-aspect-ratio:11/10){
- #event:not(.inside)[data-layout] #cover h1{font-size:min(23vw,11svh);top:32%}
+ #event:not(.inside)[data-layout] #cover :is(h1,h2:where(.subhead)){font-size:min(23vw,11svh);top:32%}
  #event:not(.inside)[data-layout] #cover .eyebrow{top:19%}
  #event .motionWord{font-size:min(40vw,22svh);top:35%}
  #event .motionWord:nth-child(2){font-size:min(43vw,23svh);top:39%}
@@ -822,7 +822,7 @@ body:is([data-page="1"],[data-page="2"]) #event :is(.backtype,.studio){display:n
 .filmToggle.still span{border:7px solid transparent;border-left:11px solid currentColor;margin-left:10px;width:0;height:0}
 #event.inside:is([data-layout=center],[data-layout=left]) :is(#movement,#together).scene{left:26%;top:53%;width:45%;transform:translate(-50%,-50%);text-align:center}
 #event.inside :is(#movement,#together) .copy{margin:28px auto 0;max-width:330px}
-#event.inside #together h1{font-size:min(7.5vw,11vh)}
+#event.inside #together :is(h1,h2:where(.subhead)){font-size:min(7.5vw,11vh)}
 #prints button:has(video){aspect-ratio:9/16;width:min(84vw,55cqh)}
 #prints button:first-child{margin-left:max(8vw,calc(50% - 27.5cqh))}
 #prints button:nth-child(2){aspect-ratio:3/4;width:min(83vw,71cqh)}
@@ -837,9 +837,9 @@ body:is([data-page="1"],[data-page="2"]) #event :is(.backtype,.studio){display:n
  #event.inside:is([data-layout=center],[data-layout=left]) :is(#movement,#together).scene{color:#fff8f5;width:95%;inset:auto auto calc(49px + env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);pointer-events:none}
  #event.inside :is(#movement,#together) :is(button,a){pointer-events:auto}
  #event.inside :is(#movement,#together) .copy{font-size:clamp(14px,1.9svh,17px);margin-top:2.5svh;max-width:80vw;color:inherit}
- #event.inside #movement h1,#event.inside #together h1{font-size:min(20vw,9svh);margin-top:1.5svh;color:inherit}
- #event.inside :is(#movement,#together) :is(h1 i,.eyebrow,.outline,.signature){color:inherit}
- #event.inside #movement h1{display:flex;align-items:baseline;justify-content:center;gap:.16em}
+ #event.inside #movement :is(h1,h2:where(.subhead)),#event.inside #together :is(h1,h2:where(.subhead)){font-size:min(20vw,9svh);margin-top:1.5svh;color:inherit}
+ #event.inside :is(#movement,#together) :is(:is(h1,h2:where(.subhead)) i,.eyebrow,.outline,.signature){color:inherit}
+ #event.inside #movement :is(h1,h2:where(.subhead)){display:flex;align-items:baseline;justify-content:center;gap:.16em}
  #event.inside #together .secondary{display:none}
 }
 @media(prefers-reduced-motion:no-preference){

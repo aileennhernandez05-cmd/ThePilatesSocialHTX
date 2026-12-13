@@ -52,7 +52,7 @@ function eventMark(title){
  }))
 }
 
-eventMark(document.querySelector('#upcoming h1'))
+eventMark(document.querySelector('#upcoming .subhead'))
 
 const socialImage=images[3].querySelector('img')
 const friendsAlt=socialImage.alt
@@ -76,7 +76,7 @@ function artDirect(title,index){
  }
 }
 for(const [id,n] of [['movement',2],['together',3]]){
- const h=$('#'+id+' h1')
+ const h=$('#'+id+' .subhead')
  h.innerHTML=h.innerHTML.replace(/^(.+?) <i>/,'<span>$1</span> <i>').replace('>social<','>Social<')
  artDirect(h,n)
 }
@@ -254,7 +254,7 @@ function configure(e){
  if(!position)document.title=names[0]+' | The Pilates Social HTX'
  caption()
  if(eventName!=='Galentine and Mimosas'){
-  for(const el of document.querySelectorAll('#cover h1,#upcoming h1'))eventMark(el)
+  for(const el of document.querySelectorAll('#cover h1,#upcoming .subhead'))eventMark(el)
   $('#together .copy').textContent='Meet the girls on the mats beside you. Stay for a photo together.'
  }
  $('#upcoming .eyebrow').textContent=line

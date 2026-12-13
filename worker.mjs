@@ -1,4 +1,4 @@
-import {discovery,guide,decorate} from './lib/discovery.mjs'
+import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
 import adminHTML from './lib/admin.mjs'
 import {ideaApi} from './lib/ideas.mjs'
@@ -81,18 +81,30 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    const path=p||'/'
    const robots=discovery(path)
    if(robots)return robots
-   if(path==='/events'||path==='/events/mats-and-mistletoe'){
+   const direct=markdownTarget(path)
+   const [preferred,...params]=(req.headers.get('accept')||'').split(',')[0].toLowerCase().split(';')
+   const wantsMarkdown=preferred.trim()==='text/markdown'&&!params.some(v=>/^q=0(?:\.0*)?$/.test(v.trim()))
+   if(direct||(publicPage(path)&&wantsMarkdown)){
+    const key=direct||path
+    const event=['/','/events'].includes(key)?await publicEvent(store,cfg,now):null
+    return new Response(pageMarkdown(key,event,cfg.prelaunch),{headers:{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'private,no-store',Vary:'Accept','X-Robots-Tag':'noindex'}})
+   }
+   if(path==='/about'||path==='/events'||path==='/events/mats-and-mistletoe'){
     const event=path==='/events'?await publicEvent(store,cfg,now):null
-    return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
+    return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-store',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
    const asset=new URL(file,url.origin)
    if(asset.origin!==url.origin)return json({},404)
    const result=await env.ASSETS.fetch(new Request(asset,{headers:req.headers}))
+   if(result.status===404&&req.headers.get('accept')?.includes('text/html')){
+    const missing=await env.ASSETS.fetch(new Request(new URL('/404.html',url.origin)))
+    if(missing.ok)return new Response(missing.body,{status:404,headers:{'Content-Type':'text/html; charset=utf-8','X-Robots-Tag':'noindex'}})
+   }
    const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
    if(result.ok&&['/','/vendors'].includes(canonical)){
-    const html=decorate(await result.text(),canonical)
-    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
+    const html=decorate(await result.text(),canonical,cfg.prelaunch)
+    return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    if(cfg.live)return result
    const response=new Response(result.body,result)
