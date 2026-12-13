@@ -698,6 +698,17 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
 :root{--ink:#571229;--blush:#fbe1e5;--silk:radial-gradient(ellipse at 49% 51%,#fff5ef 0%,#fce6e7 46%,#f6d1da 100%);--settle:cubic-bezier(.19,.78,.2,1);--cross:540ms;--reveal:940ms}
 body{background:var(--blush)}
 #event,#vendors{background:var(--silk)}
+/* Keep controls in the visible viewport. Extend only the blush canvas
+   beneath the browser chrome, with one continuous gradient. */
+@media (pointer:coarse), (max-width:740px){
+ body[data-page="0"] .heroCanvas{background:var(--silk);min-height:100vh;min-height:100lvh}
+ body[data-page="0"] #event{background:transparent}
+ /* iOS can composite the next section under its translucent toolbar
+    even when the large and dynamic viewport heights agree. */
+ @supports (-webkit-touch-callout:none){
+  body[data-page="0"] .heroCanvas{min-height:calc(100vh + 112px);min-height:max(100lvh, calc(100svh + 112px))}
+ }
+}
 header{view-transition-name:masthead;top:calc(16px + env(safe-area-inset-top));height:66px;padding:0 1.8vw;left:2.4vw;right:2.4vw}
 header:before,header.raised:before{inset:0;background:#fff9f647;border-radius:60px;border:1px solid #ffffff75;box-shadow:0 5px 26px #74062506;backdrop-filter:blur(22px) saturate(115%);-webkit-backdrop-filter:blur(22px) saturate(115%)}
 header.dark:before{background:#570f2740;border-color:#fff4}
