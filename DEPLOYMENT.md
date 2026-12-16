@@ -7,13 +7,13 @@ Automatic deployment is pending owner approval and a staging test. A GitHub push
 | staging | Private staging Worker and its sandbox D1 | wrangler.staging.jsonc | Every five minutes |
 | main | pshtx-prod and its production D1 | wrangler.production.jsonc | None |
 
-Do not deploy other branches. Never deploy the root wrangler.jsonc or run the provisioning script on these Workers. Keep custom domains and DNS managed in Cloudflare. Production now uses live mode at the apex only, with www redirecting to it. Vendor bookings and applications remain closed. The template omits the ticket switch. Keep it unset until the staging gate passes.
+Do not deploy other branches. Never deploy the root wrangler.jsonc or run the provisioning script on these Workers. Keep custom domains and DNS managed in Cloudflare. Production serves the public site with checkout and vendor applications closed. Changing that requires separate owner approval.
 
 ## Prepare each build
 
 Use Node 24. In the build settings for each Worker set PSHTX_WORKER_URL to its existing HTTPS workers.dev origin without a trailing slash and PSHTX_D1_ID to the UUID of its existing DB binding. These are build inputs. Keep them outside the public repository. The generator checks their combined SHA-256 against the reviewed pair and rejects the wrong branch when branch metadata is available. A target change requires a new review.
 
-Keep runtime secrets in the respective Workers. Follow OPERATIONS.md for production secret names and provider checks. Store the final sales switch as a Worker secret so redeploys preserve its value. Confirm it is absent before the first live-mode deploy. Keep SANDBOX_OWNER_PASSWORD, SANDBOX_CHECKIN_PIN and the sandbox payment and mail secrets on staging only. See README.md for the sandbox variable names. Compare the private runtime settings with the rendered config before a manual deploy, especially plain variables. Do not print secrets in logs.
+Keep runtime secrets in the respective Workers. Production prelaunch uses OWNER_PASSWORD and CHECKIN_PIN. It requires no Square or email credentials. Keep SANDBOX_OWNER_PASSWORD, SANDBOX_CHECKIN_PIN and the sandbox payment and mail secrets on staging only. See README.md for the sandbox variable names. Compare the private runtime settings with the rendered config before a manual deploy, especially plain variables. Do not print secrets in logs.
 
 ## Connect after approval
 
@@ -47,6 +47,6 @@ For a local rehearsal, run the build command with private inputs then add --dry-
 
 ## Verify and recover
 
-Record the previous version before each release. Match the new version message to the Git SHA. Check the apex homepage, www redirect, event pages, ticket status, media, robots.txt and sitemap.xml. Check that workers.dev is disabled, admin requires authentication and the public ticket endpoint returns closed until activation. After activation verify /api/ticket-event returns live mode, one session and the expected price and fee. Production /api/sold returns soldOut only. Never disclose the private capacity. Test on a real iPhone before declaring Safari playback verified. Do not submit forms or payments for a production smoke test.
+Record the previous version before each release. Match the new version message to the Git SHA. Check the apex homepage, www redirect, event pages, ticket status, media, robots.txt and sitemap.xml. Check that the alternate host stays out of search, admin requires authentication and the public ticket endpoint returns closed. Test on a real iPhone before declaring Safari playback verified. Do not submit forms or payments for a production smoke test.
 
-If the build fails, check the branch, build inputs, Worker name, DB binding and first failed test. Do not replace a missing value with a placeholder. If a published version fails, pause further builds and use the affected Worker's Deployments tab to roll back to the recorded healthy version. Confirm checkout stays closed during recovery. Preserve signed webhook handling for any existing orders. Rollback does not restore D1. Revert the faulty commit before resuming builds.
+If the build fails, check the branch, build inputs, Worker name, DB binding and first failed test. Do not replace a missing value with a placeholder. If a published version fails, pause further builds and use the affected Worker's Deployments tab to roll back to the recorded healthy version. Confirm prelaunch remains closed. Rollback does not restore D1. Revert the faulty commit before resuming builds.

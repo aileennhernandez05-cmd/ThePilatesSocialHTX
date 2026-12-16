@@ -27,22 +27,10 @@ for(const target of ['production','staging']){
   const config=JSON.parse(readFileSync(output,'utf8'))
   assert.equal(config.name,name)
   assert.equal(config.d1_databases[0].database_id,id)
-  assert.equal(config.vars.PSHTX_CONTEXT,prod?'live':'sandbox')
-  if(prod){
-   assert.deepEqual(config.vars,{PSHTX_CONTEXT:'live',PSHTX_ORIGIN:'https://pilatessocialhtx.com',SQUARE_ENV:'production'})
-   assert.equal(config.workers_dev,false)
-  }else assert.equal(config.vars.SANDBOX_URL,url)
+  assert.equal(config.vars.PSHTX_CONTEXT,prod?'prelaunch':'sandbox')
+  assert.equal(config.vars[prod?'PRELAUNCH_URL':'SANDBOX_URL'],url)
   assert.deepEqual(config.triggers.crons,prod?[]:['*/5 * * * *'])
   assert.ok(!config.vars.PSHTX_LIVE_SALES)
-  if(prod){
-   const source=readFileSync(join(cwd,file),'utf8')
-   for(const edit of [source.replace('"live"','"prelaunch"'),source.replace('"production"','"sandbox"'),source.replace('"vars": {','"vars": {"PSHTX_LIVE_SALES":"enabled",'),source.replace('pilatessocialhtx.com','example.org')]){
-    writeFileSync(join(cwd,file),edit)
-    assert.equal(run({}),1)
-    assert.ok(!existsSync(output))
-   }
-   writeFileSync(join(cwd,file),source)
-  }
   for(const inputs of [{WORKERS_CI_BRANCH:''},{WORKERS_CI_BRANCH:prod?'staging':'main'},{PSHTX_D1_ID:'wrong'},{PSHTX_WORKER_URL:'https://wrong.example'}]){
    assert.equal(run(inputs),1)
    assert.ok(!existsSync(output))
