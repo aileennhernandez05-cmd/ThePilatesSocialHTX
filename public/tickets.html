@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=calm3">
-<script type="module" src="/tickets.js?v=calm3"></script>
+<link rel="stylesheet" href="/tickets.css?v=paychoice1">
+<script type="module" src="/tickets.js?v=paychoice1"></script>
 </head>
 <body class="byNight">
 <header>
@@ -67,6 +67,11 @@
     <label class="accept"><input type="checkbox" name="consent" required> I agree to the terms.</label>
     <div id="cardBox" hidden>
      <div class="payHeading"><strong>Payment</strong><span>Secured by Square</span></div>
+     <div id="methods" role="group" aria-label="How would you like to pay?" hidden>
+      <button type="button" data-method="card" aria-pressed="true">Card</button>
+      <button type="button" data-method="applePay" aria-pressed="false" hidden>Apple Pay</button>
+      <button type="button" data-method="googlePay" aria-pressed="false" hidden>Google Pay</button>
+     </div>
      <div id="wallets"></div><div id="squareCard"></div>
     </div>
     <button class="primary" id="done" type="submit">Continue</button>

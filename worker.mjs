@@ -47,6 +47,12 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
   const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
+  // Serve only Square's public Apple association file, including on the private staging host.
+  if(get&&url.pathname==='/.well-known/apple-developer-merchantid-domain-association'){
+   const file=env[cfg.live?'SQUARE_APPLE_DOMAIN_FILE':'SANDBOX_SQUARE_APPLE_DOMAIN_FILE']
+   if(!file)return new Response(null,{status:404})
+   return new Response(file,{headers:{'Content-Type':'text/plain','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'}})
+  }
   if(p==='/api/webhook'&&post)return json(await core.webhook(await req.text(),req.headers.get('x-square-hmacsha256-signature')))
   const vendorsClosed=cfg.live||cfg.prelaunch
   if(vendorsClosed&&post&&['/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/admin/vendor-link'].includes(p))return json({error:'Vendor bookings are closed.'},410)
@@ -123,7 +129,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const template=await env.ASSETS.fetch(new Request(new URL('/tickets.html',url.origin)))
     requireOK(template.ok,503)
     const html=(await template.text()).replace('<body class="byNight">','<body class="byNight" data-preview>')
-     .replace('/tickets.js?v=calm3','/tickets.js?v=preview3')
+     .replace('/tickets.js?v=paychoice1','/tickets.js?v=paydemo1')
      .replace('<title>Tickets','<title>Checkout preview')
      .replace('<main>', '<p class="note" role="note">Preview only · No charge</p><main>')
     return new Response(html,{headers:{
