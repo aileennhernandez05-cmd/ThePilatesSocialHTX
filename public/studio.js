@@ -138,7 +138,7 @@ function overview(){
  const s=data.stats
  $('mode').textContent=data.demo?'Sample data':data.mode==='prelaunch'?'Prelaunch':data.mode==='live'?'Live site':'Sandbox'
  document.querySelector('.art').hidden=featured.id!=='galentine'&&!data.demo
- $('meta').textContent=[featured.date?new Date(featured.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):featured.when,featured.venue||'Houston',data.open?'Sales open':data.dm?'Instagram DMs · Online sales closed':'Sales closed'].join('  ·  ')
+ $('meta').textContent=[featured.date?new Date(featured.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):featured.when,featured.venue||'Houston',data.open?'Sales open':'Sales closed'].join('  ·  ')
  $('metrics').replaceChildren()
  for(const [label,value] of [['Tickets sold',s.sold],['Gross sales',cash(s.gross)],['Checked in',s.checked],['Open spots',featured.sessions.some(x=>x.capacity===null)?'TBD':featured.sessions.reduce((n,x,i)=>n+Math.max(0,x.capacity-s.classes[i].occupied),0)]]){
   const box=node('div','')

@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=quiet1">
-<script type="module" src="/tickets.js?v=quiet1"></script>
+<link rel="stylesheet" href="/tickets.css?v=tear1">
+<script type="module" src="/tickets.js?v=direct1"></script>
 </head>
 <body>
 <header>
@@ -63,6 +63,10 @@
     <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
     <details><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
     <label class="accept"><input type="checkbox" name="consent" required> I agree to the participation and sales terms.</label>
+    <div id="cardBox" hidden>
+     <div class="payHeading"><strong>Payment</strong><span>Secured by Square</span></div>
+     <div id="squareCard"></div>
+    </div>
     <button class="primary" id="done" type="submit">Continue</button>
     <p class="note" id="privacy"></p>
    </form>
@@ -80,8 +84,7 @@
    <img class="mark" alt="" src="/ps.svg">
    <p class="label">The Pilates Social HTX</p>
    <h2 id="releaseTitle">Tickets coming soon</h2>
-   <p id="releaseMessage">Follow us on Instagram for the date and ticket release.</p>
-   <a class="primary" href="https://www.instagram.com/thepilatessocialhtx/">Follow on Instagram</a>
+   <p id="releaseMessage">Check back here for ticket availability.</p>
    <button id="friend">Invite a friend</button>
   </section>
   <div class="error" role="alert" hidden><span id="message"></span><button id="retry">Try again</button></div>
