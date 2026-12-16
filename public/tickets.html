@@ -12,7 +12,7 @@
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="/tickets.css?v=poster4">
-<script type="module" src="/tickets.js?v=borrow1"></script>
+<script type="module" src="/tickets.js?v=names1"></script>
 </head>
 <body class="byNight">
 <header>
@@ -59,7 +59,8 @@
    <div class="heading"><h2>Your details</h2><span class="mode"></span></div>
    <button class="selection" id="edit"><span id="summary"></span><u>Edit</u></button>
    <form id="guest" autocomplete="on">
-    <label>Full name<input name="name" autocomplete="name" required maxlength="100"></label>
+    <label>First name<input name="firstName" autocomplete="given-name" required maxlength="49" pattern=".*\S.*"></label>
+    <label>Last name<input name="lastName" autocomplete="family-name" required maxlength="49" pattern=".*\S.*"></label>
     <label>Email<input name="email" autocomplete="email" type="email" required maxlength="150"></label>
     <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
     <details open><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
