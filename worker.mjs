@@ -78,6 +78,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
    if(p==='/api/admin/orders')return json(await core.reconcile(d.ref))
+   if(p==='/api/admin/square-guests')return json(await core.squareGuests(d))
    if(p==='/api/admin/event')return json(await saveEvent(store,d,now))
    if(p==='/api/admin/vendor-link')return json(await invite(store,d,now))
    if(p==='/api/admin/vendor'){

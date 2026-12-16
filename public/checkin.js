@@ -8,12 +8,13 @@ async function call(data={}){
  return res.json()
 }
 function render(){
- const q=$('search').value.toLowerCase()
+ const q=$('search').value.trim().replace(/^#/,'').toLowerCase()
  $('rows').replaceChildren()
- for(const g of guests.filter(v=>(v.name+' '+v.id).toLowerCase().includes(q))){
+ for(const g of guests.filter(v=>(v.name+' '+v.id+' '+(v.receipt||'')).toLowerCase().includes(q))){
   const button=document.createElement('button')
-  button.textContent=g.name+' · '+g.time+' · '+g.id+' · '+(g.in?'Undo entry':'Check in')
-  button.onclick=()=>{if(confirm(button.textContent+'?'))scan(g.code,g.in)}
+  const detail=g.external?'Square '+(g.receipt?'#'+g.receipt:'')+' · Guest '+g.seat+' of '+g.quantity:g.time+' · '+g.id
+  button.textContent=g.name+' · '+detail+' · '+(g.in?'Undo entry':'Check in')
+  button.onclick=()=>{if(confirm((g.external&&!g.in?'Check the Square receipt and confirm the waiver is complete.\n\n':'')+button.textContent+'?'))scan(g.code,g.in,g.external)}
   $('rows').append(button)
  }
 }
@@ -27,12 +28,12 @@ async function refresh(){
  render()
 }
 function error(e){$('result').textContent=e.message}
-async function scan(id,undo=false){
+async function scan(id,undo=false,verified=false){
  if(busy||!pin||!id)return
  busy=true
  try{
-  const r=await call({id,undo})
-  $('result').textContent=({ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'})[r.result]+(r.name?' · '+r.name+' · '+r.time:'')
+  const r=await call({id,undo,verified})
+  $('result').textContent=({verify:'Use the guest list to verify the receipt and waiver',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'})[r.result]+(r.name?' · '+r.name+' · '+r.time:'')
   await refresh()
  }catch(e){error(e)}finally{clearTimeout(delay);delay=setTimeout(()=>{busy=false},1800)}
 }
