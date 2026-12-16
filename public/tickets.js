@@ -35,14 +35,13 @@ function error(message,retry){
 function label(title,when,place){
  const night=!!event?.candlelight
  document.body.classList.toggle('byNight',night)
- $('format').textContent=night?'Candlelit mat Pilates':'Mat Pilates'
+ $('format').textContent='Mat Pilates'
  $('glass').hidden=title!=='Galentine and Mimosas'
  if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
  if(night){
   $('title').className=''
   $('title').innerHTML='Candlelight <em>with a View</em>'
-  $('foilTime').textContent='Night Social'
-  when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+time(event.start||'19:00')
+  when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
  }else if(title==='Galentine and Mimosas'){
   $('title').className=''
   $('title').innerHTML='Galentine <em>&amp; Mimosas</em>'
@@ -51,7 +50,11 @@ function label(title,when,place){
   $('title').textContent=title
  }
  document.title=title+' · Tickets | The Pilates Social HTX'
- $('where').textContent=night?when+'\n'+place+' · Houston, TX':when+' · '+(place||'Houston, TX')
+ if(night){
+  const date=document.createElement('span')
+  date.textContent=when
+  $('where').replaceChildren(date,time(event.start||'19:00').replace(':00 ',' ')+' · '+(place||'Houston'))
+ }else $('where').textContent=when+' · '+(place||'Houston, TX')
 }
 const selected=()=>slots.findIndex(s=>s.input.checked)
 function update(animateTotals){
@@ -68,7 +71,7 @@ function update(animateTotals){
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
  $('continue').textContent=qty?'Get tickets':'Sold out'
- updatePaper(selected(),event.candlelight?'Night Social':slot?.name,qty,prior)
+ updatePaper(selected(),slot?.name,qty,prior)
  if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
 $('minus').onclick=()=>{qty--;update(true)}
