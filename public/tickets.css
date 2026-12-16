@@ -332,3 +332,41 @@ main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 #cardBox:has(#methods:not([hidden])) .payHeading span{font-size:11px}
 #wallets [data-wallet]{width:100%}
 @media(prefers-reduced-motion:reduce){#methods button{transition:none}}
+
+/* Keep the ticket in place while the lower half moves from details to payment. */
+body:has(#details:not([hidden])):before{opacity:.38}
+body:before{transition:opacity .6s var(--ease)}
+body:has(#details:not([hidden])) #share{visibility:hidden}
+#details .heading{position:static;clip-path:none;height:auto;width:auto;overflow:visible;margin:0}
+#stepTitle{font:400 clamp(32px,4vw,42px)/1.1 House;letter-spacing:-.045em}
+#details .selection{border:none;min-height:44px;margin:0 0 12px;padding:0;color:var(--text);font-size:14px}
+#details u,#readTerms{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ad7985}
+#contact{display:grid;gap:19px}
+#guest #contact label{margin:0;font-size:13px;color:var(--text)}
+#guest #contact input:not([type=checkbox]){padding:7px 0 10px}
+#contact .terms{display:flex;align-items:center;gap:4px}
+#readTerms{font-size:13px}
+#termsDialog{width:min(88vw,420px);border:0;border-radius:22px;background:var(--paper);padding:32px;color:var(--ink)}
+#termsDialog::backdrop{background:#28121e77;backdrop-filter:blur(5px)}
+#termsDialog h2{font:normal 32px/1.08 House}
+#termsDialog p{margin:19px 0 28px;font-size:15px;line-height:1.65}
+#payment{min-height:267px}
+#cardBox{display:flex;flex-direction:column;margin:24px 0}
+#cardBox .payHeading{order:3;margin:16px 0 0;justify-content:center}
+#cardBox .payHeading span{font-size:12px}
+#methods{margin-bottom:24px}
+.sample #squareCard,#wallets>div:not(:empty){margin-bottom:0}
+@media(max-width:780px){
+ .byNight .folio:has(#details:not([hidden])) .poster{min-height:clamp(122px,20svh,184px);padding:19px 24px 20px;gap:6px}
+ .byNight .folio:has(#details:not([hidden])) .ps{display:none}
+ .byNight .folio:has(#details:not([hidden])) h1{font-size:clamp(37px,11vw,51px)}
+ .byNight .stub:has(#details:not([hidden])){padding:clamp(23px,3.6svh,34px) 7vw}
+ #stepTitle{font-size:34px}
+ #contact{gap:clamp(10px,2svh,18px)}
+ #payment{min-height:254px}
+}
+@media(max-height:710px) and (max-width:780px){
+ .byNight .folio:has(#details:not([hidden])) .poster{min-height:105px;padding:12px 20px}
+ #details .selection{margin-bottom:3px}
+ #guest #contact input:not([type=checkbox]){padding:4px 0 6px}
+}

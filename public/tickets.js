@@ -150,7 +150,7 @@ $('continue').onclick=async()=>{
  $('done').textContent=event.mode==='live'?'Continue to Square':'Continue to Square Sandbox'
  form.elements.consent.checked=false
  $('cardBox').hidden=!event.square
- $('details').querySelector('h2').textContent=event.square?'Checkout':'Your details'
+ showStep(false,false)
  const poster=document.querySelector('.poster'),height=poster.offsetHeight
  page('details')
  if(event.square&&matchMedia('(max-width:780px) and (prefers-reduced-motion:no-preference)').matches){
@@ -159,7 +159,7 @@ $('continue').onclick=async()=>{
  if(event.square){
   resetMethods()
   $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
-  $('guest').querySelector('details').open=false
+
   if(preview){
    for(const [name,value] of Object.entries({firstName:'Avery',lastName:'Rose',email:'avery@example.com',phone:'713-555-0100'})){
     const input=form.elements[name]
@@ -172,8 +172,36 @@ $('continue').onclick=async()=>{
    $('privacy').textContent=''
    $('done').textContent='Preview payment · '+$('total').textContent
    $('done').disabled=false
-  }else await prepareCard()
+  }
  }
+}
+// Keep the same form and ticket as guests move between the two faces.
+let paying=false,preparing=false
+function showStep(next,animate=true){
+ paying=next
+ const out=next?$('contact'):$('payment'),panel=next?$('payment'):$('contact')
+ const stub=$('details').parentElement
+ const height=stub.offsetHeight
+ out.hidden=true
+ panel.hidden=false
+ $('next').disabled=next
+ $('stepTitle').textContent=next?'Payment':'Your details'
+ $('edit').setAttribute('aria-label',next?'Edit guest details':'Edit ticket selection')
+ $('message').parentElement.hidden=true
+ if(!animate)return
+ $('stepTitle').focus({preventScroll:true})
+ const motion=!matchMedia('(prefers-reduced-motion: reduce)').matches
+ if(motion){
+  const opts={duration:530,easing:'cubic-bezier(.19,.78,.2,1)'}
+  stub.animate([{height:height+'px'},{height:stub.offsetHeight+'px'}],opts)
+  panel.animate([{opacity:0,transform:'translateX('+(next?14:-14)+'px)'},{opacity:1,transform:'none'}],opts)
+  $('stepTitle').animate([{opacity:0},{opacity:1}],opts)
+ }
+ if(stub.getBoundingClientRect().top<0)window.scrollTo({top:0,behavior:motion?'smooth':'instant'})
+}
+if($('readTerms')){
+ $('readTerms').onclick=()=>$('termsDialog').showModal()
+ $('dismissTerms').onclick=()=>$('termsDialog').close()
 }
 let disposeWallets,wallet,methodType='card'
 const methods=$('methods')
@@ -196,37 +224,42 @@ function selectMethod(type){
 function enableMethod(type){
  methods.querySelector('[data-method="'+type+'"]').hidden=false
  methods.hidden=false
- document.querySelector('.payHeading strong').textContent='How would you like to pay?'
+
 }
 function resetMethods(){
  methods.hidden=true
- document.querySelector('.payHeading strong').textContent='Payment'
+
  for(const b of methods.querySelectorAll('button'))b.hidden=b.dataset.method!=='card'
  selectMethod('card')
 }
 for(const b of methods?.querySelectorAll('button')||[])b.onclick=()=>selectMethod(b.dataset.method)
 
 async function prepareCard(){
+ if(preparing)return
+ preparing=true
  $('done').disabled=true
  $('done').textContent='Preparing secure payment…'
  try{
-  const activeKey=key
   await mount(event)
-  if(!key||activeKey!==key)return
+  if(!key||!paying)return
   const root=document.createElement('div')
   $('wallets').replaceChildren(root)
   attachWallets(event,(event.price+event.fee)*qty,root,(type,method)=>{
-   if(methodType!==type||busy||!key||!root.isConnected||!form.reportValidity())return
+   if(!paying||methodType!==type||busy||!key||!root.isConnected||!form.reportValidity())return
    wallet=method
    try{form.requestSubmit()}finally{wallet=null}
   },enableMethod).then(dispose=>{if(root.isConnected)disposeWallets=dispose;else dispose?.()})
   $('message').parentElement.hidden=true
   $('done').textContent=(event.mode==='live'?'Pay ':'Test payment · ')+$('total').textContent
   $('done').disabled=false
- }catch{error('Square couldn’t load. Check your connection or open in Safari.',prepareCard)}
+ }catch{if(paying)error('Square couldn’t load. Check your connection or open in Safari.',prepareCard)}finally{preparing=false}
 }
 function edit(){
  if(busy)return
+ if(paying){
+  showStep(false)
+  return
+ }
  key=null
  disposeWallets?.();disposeWallets=null;$('wallets').replaceChildren()
  page('choose')
@@ -251,8 +284,15 @@ function showReceipt(heading,info,note,action,callback){
 }
 form.onsubmit=async e=>{
  e.preventDefault()
+ if(busy||!key||!qty||$('details').hidden)return
+ if(!paying){
+  showStep(true)
+  if(event.square&&!preview&&!$('wallets').firstChild)prepareCard()
+  return
+ }
+ if(e.submitter===$('next'))return
  if(!preview&&methodType!=='card'&&!wallet)return
- if(busy||!key||!qty||$('done').disabled||$('details').hidden)return
+ if($('done').disabled)return
  busy=true
  methods.inert=true
  wake()
@@ -313,9 +353,10 @@ form.onsubmit=async e=>{
  }catch(err){
   if(err.status===422){
    key=crypto.randomUUID()
+   showStep(false)
    error(err.message)
    form.elements.email.focus()
-  }else if(err.status===409){await load();error(err.message)}
+  }else if(err.status===409){disposeWallets?.();disposeWallets=null;$('wallets').replaceChildren();await load();error(err.message)}
   else error(err.message||'Please try again.')
  }finally{
   busy=false
