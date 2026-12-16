@@ -60,7 +60,12 @@ body[data-page="0"] #event.teaser .studio figure:first-child{top:68%}
  @keyframes shimmer{0%,63%{opacity:.32;scale:.8 1}23%,100%{opacity:.94;scale:1.16 1.38}41%{opacity:.61;scale:.95 1.15}80%{opacity:.74;scale:1.05 1.25}}
  #event:not(.inside) .backtype .current{animation:unmask .51s var(--settle) both}
  @keyframes unmask{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -12% 0 -12%)}}
- body:not(.night) #nightCopy{transition-duration:.32s}
+ body[data-page="0"] #sky{transition:opacity 1.05s cubic-bezier(.42,0,.35,1),visibility 1.05s}
+ body[data-page="0"] #event{transition:background-color .95s ease}
+ body[data-page="0"] header .access{transition:background-color .72s,color .72s}
+ body:not(.night) #nightCopy{transition-duration:.43s}
+ body[data-page="0"] #nightCopy{transition:opacity .45s ease,visibility .45s}
+ body.night[data-page="0"] #nightCopy{transition-delay:.28s}
 }
 @media(max-aspect-ratio:11/10){
  body.night[data-page="3"] .mail{visibility:hidden}
