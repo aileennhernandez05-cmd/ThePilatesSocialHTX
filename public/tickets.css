@@ -292,3 +292,33 @@ main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
  .byNight .folio:has(#details:not([hidden])) h1{font-size:36px}
  .byNight .folio:has(#details:not([hidden])) h1 em{margin:0;font-size:8px}
 }
+
+/* A single event, one quantity, one total. */
+.byNight #choose .heading,.byNight #choose .price,.mode:empty,.note:empty{display:none}
+.byNight .facts{display:block;background:none;border:none;box-shadow:none;padding:0;margin:0;font:400 26px/1.2 House;letter-spacing:-.035em}
+.byNight .quantity{border:0;padding:26px 0 28px}
+.byNight #unit{margin-top:4px}
+.byNight #notice{text-wrap:balance;margin:16px auto 0;font-size:12px}
+#details .heading{margin-bottom:10px}
+#details .selection{margin:0;border-top:none;padding-top:0;min-height:32px}
+.names{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.names label{min-width:0}
+#guest details{margin:12px 0 0}
+#guest details summary{min-height:36px;font-size:13px}
+#guest label.accept{margin:0}
+#cardBox{border:0;padding:0;margin:12px 0 0}
+#cardBox .payHeading{margin-bottom:10px}
+.sample #squareCard{min-height:0;margin-bottom:20px}
+#wallets>div:not(:empty){display:grid;gap:10px;margin-bottom:16px}
+#wallets .apple{-webkit-appearance:-apple-pay-button;-apple-pay-button-type:buy;-apple-pay-button-style:black;width:100%;height:46px}
+#guest:has([aria-busy=true]) #wallets{pointer-events:none;opacity:.45}
+.byNight .tearEdge{filter:drop-shadow(0 2px 4px #8d375688)}
+@media(max-width:780px){
+ .byNight .folio:has(#choose:not([hidden])) .poster{min-height:clamp(235px,42svh,390px)}
+ .byNight .folio:has(#receipt:not([hidden])) .poster{min-height:215px;gap:4px;padding:12px 22px 18px}
+ .byNight .stub:has(#choose:not([hidden])){padding-block:32px}
+ #details .heading{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #details .selection{font-size:15px}
+ #details .selection u{font-size:13px}
+ .byNight .stub:has(#details:not([hidden])){padding-top:16px}
+}

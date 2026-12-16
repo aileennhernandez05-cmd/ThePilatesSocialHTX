@@ -123,9 +123,9 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const template=await env.ASSETS.fetch(new Request(new URL('/tickets.html',url.origin)))
     requireOK(template.ok,503)
     const html=(await template.text()).replace('<body class="byNight">','<body class="byNight" data-preview>')
-     .replace('/tickets.js?v=names1','/tickets.js?v=walkthrough2')
+     .replace('/tickets.js?v=calm3','/tickets.js?v=preview3')
      .replace('<title>Tickets','<title>Checkout preview')
-     .replace('<main>', '<p class="note" role="note">Preview only · No charge or reservation</p><main>')
+     .replace('<main>', '<p class="note" role="note">Preview only · No charge</p><main>')
     return new Response(html,{headers:{
      'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex, nofollow',
      'Content-Security-Policy':"default-src 'self'; connect-src 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
@@ -153,7 +153,8 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const response=new Response(result.body,result)
     const cdn=cfg.live?'https://web.squarecdn.com':'https://sandbox.web.squarecdn.com'
     const pci=cfg.live?'https://pci-connect.squareup.com':'https://pci-connect.squareupsandbox.com'
-    response.headers.set('Content-Security-Policy',`default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: ${cdn}; script-src 'self' ${cdn}; frame-src ${cdn}; connect-src 'self' ${cdn} ${pci} https://o160250.ingest.sentry.io; style-src 'self' 'unsafe-inline' ${cdn}; font-src 'self' https://cash-f.squarecdn.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net`)
+    const google=cfg.googlePay?' https://pay.google.com':''
+    response.headers.set('Content-Security-Policy',`default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: ${cdn}${google}; script-src 'self' ${cdn}${google}; frame-src ${cdn}${google}; connect-src 'self' ${cdn}${google} ${pci} https://o160250.ingest.sentry.io; style-src 'self' 'unsafe-inline' ${cdn}; font-src 'self' https://cash-f.squarecdn.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net`)
     response.headers.set('Cache-Control','private,no-store')
     return response
    }
