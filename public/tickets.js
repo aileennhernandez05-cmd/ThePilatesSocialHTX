@@ -29,14 +29,14 @@ function error(message,retry){
 function label(title,when,place){
  const night=!!event?.candlelight
  document.body.classList.toggle('byNight',night)
- document.querySelector('meta[name="theme-color"]').content=night?'#101015':'#fbe4e6'
+ $('format').textContent=night?'Candlelit mat Pilates':'Mat Pilates'
  $('glass').hidden=title!=='Galentine and Mimosas'
  if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
  if(night){
   $('title').className=''
   $('title').innerHTML='Candlelight <em>with a View</em>'
-  $('foilTime').textContent='Houston'
-  when='Fri, Jan 22 · 7 PM'
+  $('foilTime').textContent='Night Social'
+  when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+time(event.start||'19:00')
  }else if(title==='Galentine and Mimosas'){
   $('title').className=''
   $('title').innerHTML='Galentine <em>&amp; Mimosas</em>'
@@ -45,7 +45,7 @@ function label(title,when,place){
   $('title').textContent=title
  }
  document.title=title+' · Tickets | The Pilates Social HTX'
- $('where').textContent=when+' · '+(place||'Houston, TX')
+ $('where').textContent=night?when+'\n'+place+' · Houston, TX':when+' · '+(place||'Houston, TX')
 }
 const selected=()=>slots.findIndex(s=>s.input.checked)
 function update(sound){
@@ -63,7 +63,7 @@ function update(sound){
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
  $('continue').textContent=qty?'Continue':'Sold out'
- updatePaper(selected(),event.candlelight?'Houston':slot?.name,qty,prior)
+ updatePaper(selected(),event.candlelight?'Night Social':slot?.name,qty,prior)
  if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
 $('minus').onclick=()=>{qty--;update('remove')}
@@ -109,7 +109,7 @@ async function load(keepReceipt=false){
    input.type='radio';input.name='class';input.value=i+1
    input.disabled=!available[i];input.onchange=()=>update('time')
    const name=time(s.at)
-   hint.textContent=available[i]?(s.duration?s.duration+' min':'CT'):'Sold out'
+   hint.textContent=available[i]?event.candlelight?'Candlelit mat Pilates':(s.duration?s.duration+' min':'CT'):'Sold out'
    el.append(input,name,hint)
    $('times').append(el)
    return {input,name,available:available[i]}
