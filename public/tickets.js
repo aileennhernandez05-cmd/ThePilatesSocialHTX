@@ -4,11 +4,12 @@ import {buildOrder,reserve} from './ticketing.js?v=tear1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
+const preview=document.body.hasAttribute('data-preview')
 const query=new URLSearchParams(location.search)
 // One random visit per page load, never persisted in cookies or browser storage.
 const visit=navigator.globalPrivacyControl||navigator.doNotTrack==='1'?null:crypto.randomUUID()
 function measure(step){
- if(!visit||!event?.id||ref)return
+ if(preview||!visit||!event?.id||ref)return
  fetch('/api/visit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({visit,step,eventId:event.id})}).catch(()=>{})
 }
@@ -49,7 +50,7 @@ function label(title,when,place){
   $('title').className='custom'
   $('title').textContent=title
  }
- document.title=title+' · Tickets | The Pilates Social HTX'
+ document.title=(preview?'Preview · ':'')+title+' · Tickets | The Pilates Social HTX'
  if(night){
   const date=document.createElement('span')
   date.textContent=when
@@ -85,7 +86,11 @@ async function load(keepReceipt=false){
  const current=++serial
  if(keepReceipt!==true)page('load')
  try{
-  const next=await get('/api/ticket-event')
+  const next=preview?{
+   title:'Candlelight with a View',date:'2027-01-22',venue:'Forme HTX',start:'19:00',candlelight:true,mode:'preview',window:'open',
+   sessions:[{at:'19:00',maxOrder:4}],price:4000,fee:150,limit:4,square:true,
+   waiver:'In a real booking, you review the participation and sales terms here. This preview records no agreement.'
+  }:await get('/api/ticket-event')
   if(current!==serial)return
   event=next
   measure("view")
@@ -104,8 +109,8 @@ async function load(keepReceipt=false){
   const available=event.sessions.map(s=>s.maxOrder)
   if(current!==serial)return
   const live=event.mode==='live'
-  document.querySelectorAll('.mode').forEach(b=>b.textContent=live?'Houston':'Sandbox')
-  $('notice').textContent=live?'Your total includes all fees.':'Test payments only.'
+  document.querySelectorAll('.mode').forEach(b=>b.textContent=preview?'Preview':live?'Houston':'Sandbox')
+  $('notice').textContent=preview?'Try the ticket tear. No seats will be held.':live?'Your total includes all fees.':'Test payments only.'
   $('privacy').textContent=live?'You’ll finish on Square. Your tickets and the venue address arrive by email.':'Use test details only. Square will open in sandbox mode.'
   $('waiver').textContent=event.waiver
   $('times').replaceChildren()
@@ -153,7 +158,18 @@ $('continue').onclick=async()=>{
  if(event.square){
   $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
   $('guest').querySelector('details').open=false
-  await prepareCard()
+  if(preview){
+   for(const [name,value] of Object.entries({name:'Avery Rose',email:'avery@example.com',phone:'713-555-0100'})){
+    const input=form.elements[name]
+    input.value=value;input.readOnly=true
+   }
+   form.elements.consent.parentElement.lastChild.textContent=' Try accepting the terms (preview only)'
+   document.querySelector('.payHeading span').textContent='Sample card'
+   $('squareCard').innerHTML='<div style="border:1px solid #e0c8cd;background:#fff;border-radius:12px;padding:16px;font-size:15px;color:#592435;display:flex;justify-content:space-between"><span>••••  ••••  ••••  4242</span><span>Demo</span></div>'
+   $('privacy').textContent='No charge, email or reservation.'
+   $('done').textContent='Preview payment · '+$('total').textContent
+   $('done').disabled=false
+  }else await prepareCard()
  }
 }
 async function prepareCard(){
@@ -199,6 +215,22 @@ form.onsubmit=async e=>{
  const original=$('done').textContent
  $('done').textContent='Checking availability…'
  try{
+  if(preview){
+   $('done').textContent='Previewing confirmation…'
+   await new Promise(resolve=>setTimeout(resolve,680))
+   key=null
+   $('receiptMode').textContent='Preview · Not valid for entry'
+   showReceipt('You’re on the list','Sample confirmation · '+$('total').textContent,'No payment or booking was made. Real tickets arrive by email.','Replay preview',()=>location.reload())
+   stamp('Avery')
+   for(let i=1;i<=qty;i++){
+    const figure=document.createElement('figure')
+    const img=new Image(),caption=document.createElement('figcaption')
+    img.src='/ps.svg';img.alt='Sample pass';img.style.width='72px'
+    caption.textContent='DEMO · '+i+' OF '+qty+' · NO ENTRY'
+    figure.append(img,caption);$('qrList').append(figure)
+   }
+   return
+  }
   const values=Object.fromEntries(new FormData(form))
   const signature=JSON.stringify([values.name,values.email,values.phone])
   if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
@@ -273,9 +305,9 @@ async function status(){
  }
 }
 async function share(){
- const url=location.origin+'/tickets',title=event?.title||'The Pilates Social HTX'
+ const url=location.origin+(preview?'/tickets/preview':'/tickets'),title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
+  if(navigator.share)await navigator.share({title,text:preview?'Checkout preview only. No booking.':event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)
