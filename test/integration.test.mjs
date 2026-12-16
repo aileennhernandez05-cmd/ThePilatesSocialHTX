@@ -280,7 +280,8 @@ test('prelaunch isolates credentials, owner actions and closed sales even with l
 })
 
 test('Candlelight one and two ticket checkout, signed settlement, email and QR admission',async()=>{
- const {get,book,order,request,advance,mail,webhook,links}=setup()
+ const {get,book,order,request,advance,mail,webhook,links,env}=setup()
+ env.ASSETS={fetch:async()=>new Response(readFileSync("public/forme-night.jpg"),{headers:{"content-type":"image/jpeg"}})}
  advance(Date.parse('2027-01-01T15:00Z')-Date.parse('2027-02-03T16:00Z'))
  const event=(await get('admin')).events[0]
  event.sessions[0].capacity=8
@@ -307,7 +308,11 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
   assert.equal(paid.candlelight,true)
   assert.doesNotMatch(JSON.stringify(paid),/PRIVATE FIXTURE/)
   const email=mail.at(-1)
-  assert.equal(email.attachments.length,qty)
+  assert.equal(email.attachments.length,qty+1)
+  assert.equal(email.attachments.at(-1).content_id,'skyline')
+  assert.match(email.html,/cid:skyline/)
+  assert.equal(email.html.match(/Show this QR at check-in/g).length,qty)
+  assert.doesNotMatch(email.html,/Wallet|Preview|Sample Guest/)
   assert.match(email.html,/Bring your own mat/)
   assert.match(email.html,/PRIVATE FIXTURE/)
   assert.match(email.html,/7:00 PM CT/)
