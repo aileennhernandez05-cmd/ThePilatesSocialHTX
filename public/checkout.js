@@ -82,7 +82,7 @@ export async function tokenize(event,data,values){
 }
 
 // Rebuild the native payment sheet for each quantity. A missing wallet must never block cards.
-export async function attachWallets(event,cents,root,choose){
+export async function attachWallets(event,cents,root,choose,ready){
  const wallets=[]
  const request=()=>payments.paymentRequest({countryCode:'US',currencyCode:'USD',total:{amount:(cents/100).toFixed(2),label:event.title}})
  for(const type of ['applePay','googlePay']){
@@ -90,13 +90,18 @@ export async function attachWallets(event,cents,root,choose){
   let method
   const el=document.createElement(type==='applePay'?'button':'div')
   try{
+   if(type==='applePay'&&(!window.ApplePaySession?.canMakePayments()||!CSS.supports('-webkit-appearance','-apple-pay-button')))continue
    method=await payments[type](request())
-   if(!root.isConnected){await method.destroy();return}
+   if(!root.isConnected){await method.destroy();break}
+   el.dataset.wallet=type
    root.append(el)
    if(type==='applePay'){
     el.type='button';el.className='apple';el.setAttribute('aria-label','Apple Pay')
    }else await method.attach(el)
-   el.onclick=e=>{e.preventDefault();choose(method)}
+   if(!root.isConnected){await method.destroy();break}
+   el.hidden=true
+   el.onclick=e=>{e.preventDefault();choose(type,method)}
+   ready(type)
    wallets.push(method)
   }catch{el.remove();if(method)await method.destroy().catch(()=>{})}
  }
