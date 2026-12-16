@@ -56,21 +56,4 @@
   addEventListener('pagehide',()=>current?.pause())
   sync()
  }
- const screen=document.querySelector('#screen')
- if(screen){
-  const v=screen.querySelector('video')
-  document.querySelector('#peek').onclick=()=>{
-   screen.showModal()
-   if(!v.src){
-    v.poster='/december/mistletoe.webp'
-    v.src='/december/mistletoe.mp4'
-   }
-   v.currentTime=0
-   v.play().catch(()=>{})
-  }
-  document.querySelector('#exitFilm').onclick=()=>screen.close()
-  screen.onclose=()=>v.pause()
-  screen.onclick=e=>{if(e.target===screen)screen.close()}
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)v.pause()})
- }
 })()
