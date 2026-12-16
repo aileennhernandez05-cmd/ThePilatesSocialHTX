@@ -118,3 +118,80 @@
  window.addEventListener('resize',()=>{if(album.open)move(current,true)})
  window.addEventListener('hashchange',()=>{if(album.open)album.close()})
 })()
+
+// A loose pair of sleigh-bell shakes. Each pellet bounces against a shell
+// with its own split, inharmonic modes. No audio download or autoplay loop.
+;(()=>{
+ const winter=document.querySelector('#winter'),bells=winter.querySelector('.bells')
+ const Context=window.AudioContext||window.webkitAudioContext
+ if(!Context||!window.IntersectionObserver)return
+ let ctx,buffer,source,gain,inside=false,played=false,last=-Infinity
+ function sleigh(){
+  const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*1.65),rate),out=b.getChannelData(0)
+  let seed=1122
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  for(const [beat,force] of [[.015,.86],[.167,.49],[.42,1],[.605,.43]]){
+   for(const pitch of [1264,1638,2083,2370,2835]){
+    let at=beat+rand()*.062
+    for(let hit=0;hit<4;hit++){
+     const volume=force*(.52+rand()*.48)*.55**hit
+     const start=Math.floor(at*rate)
+     for(const [ratio,level,decay] of [[1,1,.114],[1.019,.58,.092],[1.63,.64,.076],[2.24,.37,.046],[3.16,.18,.032]]){
+      const hz=pitch*ratio
+      if(hz>rate*.46)continue
+      const w=2*Math.PI*hz/rate,tail=Math.exp(-1/(rate*decay))
+      const a=2*Math.cos(w)*tail,r=tail*tail
+      let x=0,y=volume*level*Math.sin(w)
+      for(let i=start,n=Math.min(out.length,start+Math.ceil(rate*decay*7));i<n;i++){
+       out[i]+=x
+       const next=a*x-r*y
+       y=x;x=next
+      }
+     }
+     for(let i=0;i<rate*.008;i++)out[start+i]+=(rand()-.5)*volume*Math.exp(-i/(rate*.0018))
+     at+=.009+rand()*.025
+    }
+   }
+  }
+  let peak=0
+  for(const x of out)peak=Math.max(peak,Math.abs(x))
+  for(let i=0;i<out.length;i++)out[i]*=.34/peak
+  return b
+ }
+ function play(){
+  if(!inside||played||ctx?.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
+  played=true
+  if(performance.now()-last<3500)return
+  last=performance.now()
+  buffer??=sleigh()
+  source=ctx.createBufferSource()
+  gain=ctx.createGain()
+  source.buffer=buffer
+  source.connect(gain).connect(ctx.destination)
+  source.start()
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   bells.animate([{rotate:'0deg'},{rotate:'-8deg',offset:.12},{rotate:'7deg',offset:.26},{rotate:'-10deg',offset:.51},{rotate:'5deg',offset:.7},{rotate:'0deg'}],{duration:840,easing:'ease-in-out'})
+ }
+ function unlock(){
+  try{
+   ctx??=new Context()
+   if(ctx.state==='running')play()
+   else ctx.resume().then(play).catch(()=>{})
+  }catch{}
+ }
+ function fade(){
+  if(!source)return
+  const t=ctx.currentTime
+  gain.gain.setTargetAtTime(0,t,.024)
+  source.stop(t+.12)
+  source=null
+ }
+ for(const type of ['touchend','click','keydown'])addEventListener(type,unlock,{passive:true})
+ new IntersectionObserver(([entry])=>{
+  if(entry.intersectionRatio>=.45){inside=true;play()}
+  if(entry.intersectionRatio<.08){inside=false;played=false;fade()}
+ },{threshold:[0,.08,.45]}).observe(winter.querySelector('.season'))
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)fade()})
+ document.querySelector('#watch').addEventListener('click',fade)
+ addEventListener('pagehide',fade)
+})()
