@@ -1,4 +1,4 @@
-import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=calm3'
+import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=paychoice1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
 import {buildOrder,reserve} from './ticketing.js?v=tear1'
 const $=id=>document.getElementById(id)
@@ -157,6 +157,7 @@ $('continue').onclick=async()=>{
   poster.animate([{height:height+'px'},{height:poster.offsetHeight+'px'}],{duration:760,easing:'cubic-bezier(.19,.78,.2,1)'})
  }
  if(event.square){
+  resetMethods()
   $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
   $('guest').querySelector('details').open=false
   if(preview){
@@ -165,7 +166,8 @@ $('continue').onclick=async()=>{
     input.value=value;input.readOnly=true
    }
    $('cardBox').classList.add('sample')
-   document.querySelector('.payHeading span').textContent='Sample card'
+   document.querySelector('.payHeading span').textContent='Demo only'
+   for(const type of ['applePay','googlePay'])enableMethod(type)
    $('squareCard').innerHTML='<div style="border:1px solid #e0c8cd;background:#fff;border-radius:12px;padding:16px;font-size:15px;color:#592435;display:flex;justify-content:space-between"><span>••••  ••••  ••••  4242</span><span>12 / 30</span></div>'
    $('privacy').textContent=''
    $('done').textContent='Preview payment · '+$('total').textContent
@@ -173,7 +175,37 @@ $('continue').onclick=async()=>{
   }else await prepareCard()
  }
 }
-let disposeWallets,wallet
+let disposeWallets,wallet,methodType='card'
+const methods=$('methods')
+function selectMethod(type){
+ if(busy)return
+ methodType=type
+ const card=type==='card'
+ for(const button of methods.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.method===type))
+ $('squareCard').hidden=!card
+ $('done').hidden=!preview&&!card
+ for(const panel of $('wallets').querySelectorAll('[data-wallet]'))panel.hidden=panel.dataset.wallet!==type
+ $('wallets').hidden=card
+ if(preview){
+  const label=card?'payment':type==='applePay'?'Apple Pay':'Google Pay'
+  $('done').textContent='Preview '+label+' · '+$('total').textContent
+ }
+ const active=card?$('squareCard'):preview?$('done'):$('wallets')
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)active.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:260})
+}
+function enableMethod(type){
+ methods.querySelector('[data-method="'+type+'"]').hidden=false
+ methods.hidden=false
+ document.querySelector('.payHeading strong').textContent='How would you like to pay?'
+}
+function resetMethods(){
+ methods.hidden=true
+ document.querySelector('.payHeading strong').textContent='Payment'
+ for(const b of methods.querySelectorAll('button'))b.hidden=b.dataset.method!=='card'
+ selectMethod('card')
+}
+for(const b of methods?.querySelectorAll('button')||[])b.onclick=()=>selectMethod(b.dataset.method)
+
 async function prepareCard(){
  $('done').disabled=true
  $('done').textContent='Preparing secure payment…'
@@ -183,11 +215,11 @@ async function prepareCard(){
   if(!key||activeKey!==key)return
   const root=document.createElement('div')
   $('wallets').replaceChildren(root)
-  attachWallets(event,(event.price+event.fee)*qty,root,method=>{
-   if(busy||!key||!root.isConnected||!form.reportValidity())return
+  attachWallets(event,(event.price+event.fee)*qty,root,(type,method)=>{
+   if(methodType!==type||busy||!key||!root.isConnected||!form.reportValidity())return
    wallet=method
    try{form.requestSubmit()}finally{wallet=null}
-  }).then(dispose=>{if(root.isConnected)disposeWallets=dispose;else dispose?.()})
+  },enableMethod).then(dispose=>{if(root.isConnected)disposeWallets=dispose;else dispose?.()})
   $('message').parentElement.hidden=true
   $('done').textContent=(event.mode==='live'?'Pay ':'Test payment · ')+$('total').textContent
   $('done').disabled=false
@@ -219,8 +251,10 @@ function showReceipt(heading,info,note,action,callback){
 }
 form.onsubmit=async e=>{
  e.preventDefault()
+ if(!preview&&methodType!=='card'&&!wallet)return
  if(busy||!key||!qty||$('done').disabled||$('details').hidden)return
  busy=true
+ methods.inert=true
  wake()
  $('done').setAttribute('aria-busy','true')
  $('message').parentElement.hidden=true
@@ -232,7 +266,7 @@ form.onsubmit=async e=>{
    $('done').textContent='Previewing confirmation…'
    await new Promise(resolve=>setTimeout(resolve,680))
    key=null
-   $('receiptMode').textContent='Sample pass'
+   $('receiptMode').textContent='Sample pass · '+methods.querySelector('[aria-pressed="true"]').textContent
    showReceipt('You’re on the list',''+$('total').textContent,'No booking was made.','Replay preview',()=>location.reload())
    chime();stamp('Avery')
    for(let i=1;i<=qty;i++){
@@ -285,6 +319,7 @@ form.onsubmit=async e=>{
   else error(err.message||'Please try again.')
  }finally{
   busy=false
+  methods.inert=false
   $('done').removeAttribute('aria-busy')
   $('done').disabled=$('edit').disabled=false
   $('done').textContent=original
