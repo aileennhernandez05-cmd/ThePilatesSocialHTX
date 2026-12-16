@@ -13,7 +13,11 @@ async function request(path,payload,send=fetch){
 }
 export async function reserve(event,payload,send){
  if(!['sandbox','live'].includes(event.mode))throw Error('Ticket sales are closed.')
- const result=await request('/api/checkout',payload,send)
+ const result=await request('/api/checkout',event.square?{...payload,embedded:true}:payload,send)
+ if(event.square){
+  if(!/^R[0-9a-f]{32}\.[0-9a-f]{40}$/.test(result.receipt))throw Error('Unable to confirm your reservation.')
+  return {receipt:result.receipt}
+ }
  const link=new URL(result.url)
  if(link.origin!==(event.mode==='live'?'https://square.link':'https://sandbox.square.link')||link.username||link.password||!link.pathname.startsWith('/u/'))throw Error('Unexpected checkout destination.')
  return {url:link.href}

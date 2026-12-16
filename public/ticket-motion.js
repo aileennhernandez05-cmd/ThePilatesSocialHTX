@@ -1,4 +1,3 @@
-import {ticketSound} from './ticket-sound.js'
 
 const $=id=>document.getElementById(id)
 const stub=document.querySelector('.stub')
@@ -7,7 +6,6 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const portrait=matchMedia('(max-width:780px)')
 const ease='cubic-bezier(.19,.78,.2,1)'
 const active=new Set()
-export const cue=ticketSound($('sound'))
 let lastPanel,lastSlot,fizzTimer
 
 function animate(el,frames,duration,delay=0,cleanup){
@@ -94,7 +92,6 @@ function shine(){
  fizzTimer=setTimeout(()=>{glass.classList.remove('fizz');glass.classList.add('done')},930)
 }
 function cheers(){
- cue('toast')
  shine()
  const pour=document.querySelector('.pour')
  animate(pour,[
@@ -105,8 +102,6 @@ function cheers(){
  ],700)
 }
 $('glass').addEventListener('click',cheers)
-$('guest').elements.consent.addEventListener('change',e=>cue(e.target.checked?'check':'press'))
-$('guest').querySelector('summary').addEventListener('click',()=>cue('time'))
 export function stamp(name){
  const receipt=$('receipt')
  receipt.classList.add('confirmed')
@@ -115,7 +110,6 @@ export function stamp(name){
  holder.textContent=name
  const wax=receipt.querySelector('.stamp')
  const impact=reduced.matches?0:180
- cue('seal',impact/1000)
  if(reduced.matches)return
  const size=wax.offsetWidth
  for(let i=0;i<14;i++){

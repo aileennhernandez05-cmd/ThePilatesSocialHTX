@@ -1,5 +1,6 @@
-import {cue,enter,updatePaper,stamp,clearStamp} from './ticket-motion.js'
-import {buildOrder,reserve} from './ticketing.js?v=live1'
+import {tear,mount,tokenize} from './checkout.js?v=tear1'
+import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
+import {buildOrder,reserve} from './ticketing.js?v=tear1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -13,8 +14,6 @@ function time(at){
  return (+h%12||12)+':'+m+(+h>=12?' PM':' AM')
 }
 function page(id){
- const peek=$('peek')
- if(peek)peek.hidden=!['release','choose'].includes(id)
  document.querySelectorAll('.stub section').forEach(s=>s.hidden=s.id!==id)
  $('message').parentElement.hidden=true
  window.scrollTo(0,0)
@@ -48,9 +47,8 @@ function label(title,when,place){
  $('where').textContent=night?when+'\n'+place+' · Houston, TX':when+' · '+(place||'Houston, TX')
 }
 const selected=()=>slots.findIndex(s=>s.input.checked)
-function update(sound){
- const prior=sound?Object.fromEntries(['quantity','subtotal','fee','total'].map(id=>[id,$(id).textContent])):null
- if(sound)cue(sound)
+function update(animateTotals){
+ const prior=animateTotals?Object.fromEntries(['quantity','subtotal','fee','total'].map(id=>[id,$(id).textContent])):null
  const slot=slots[selected()],max=slot?Math.min(event.limit,slot.available):0
  qty=Math.max(0,Math.min(max,Math.max(1,qty)))
  $('minus').disabled=qty<=1
@@ -62,12 +60,12 @@ function update(sound){
  $('fee').textContent=cash(qty*event.fee)
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
- $('continue').textContent=qty?'Continue':'Sold out'
+ $('continue').textContent=qty?'Get tickets':'Sold out'
  updatePaper(selected(),event.candlelight?'Night Social':slot?.name,qty,prior)
  if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
-$('minus').onclick=()=>{qty--;update('remove')}
-$('plus').onclick=()=>{qty++;update('add')}
+$('minus').onclick=()=>{qty--;update(true)}
+$('plus').onclick=()=>{qty++;update(true)}
 async function get(path){
  const r=await fetch(path,{cache:'no-store',signal:AbortSignal.timeout(12000)})
  if(!r.ok)throw Error('Please try again.')
@@ -107,7 +105,7 @@ async function load(keepReceipt=false){
   slots=event.sessions.map((s,i)=>{
    const el=document.createElement('label'),input=document.createElement('input'),hint=document.createElement('small')
    input.type='radio';input.name='class';input.value=i+1
-   input.disabled=!available[i];input.onchange=()=>update('time')
+   input.disabled=!available[i];input.onchange=()=>update(true)
    const name=time(s.at)
    hint.textContent=available[i]?event.candlelight?'Candlelit mat Pilates':(s.duration?s.duration+' min':'CT'):'Sold out'
    el.append(input,name,hint)
@@ -122,20 +120,47 @@ async function load(keepReceipt=false){
   if(!qty)error('This class is full. Check again for released tickets.',load)
  }catch{if(current===serial){page('load');$('load').hidden=true;error('We couldn’t load class availability.',load)}}
 }
-$('continue').onclick=()=>{
+$('continue').onclick=async()=>{
  if(!qty||busy)return
+ busy=true
+ $('continue').disabled=$('minus').disabled=$('plus').disabled=true
+ $('times').inert=true
+ try{await tear()}finally{
+  busy=false
+  $('times').inert=false
+  update()
+ }
  previous=selected()
  key=crypto.randomUUID()
  orderKey=null
  $('done').textContent=event.mode==='live'?'Continue to Square':'Continue to Square Sandbox'
  form.elements.consent.checked=false
- cue('page')
+ $('cardBox').hidden=!event.square
+ $('details').querySelector('h2').textContent=event.square?'Your checkout':'Your details'
+ const poster=document.querySelector('.poster'),height=poster.offsetHeight
  page('details')
+ if(event.square&&matchMedia('(max-width:780px) and (prefers-reduced-motion:no-preference)').matches){
+  poster.animate([{height:height+'px'},{height:poster.offsetHeight+'px'}],{duration:450,easing:'cubic-bezier(.19,.78,.2,1)'})
+ }
+ if(event.square){
+  $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
+  $('guest').querySelector('details').open=false
+  await prepareCard()
+ }
+}
+async function prepareCard(){
+ $('done').disabled=true
+ $('done').textContent='Preparing secure payment…'
+ try{
+  await mount(event)
+  $('message').parentElement.hidden=true
+  $('done').textContent=(event.mode==='live'?'Pay ':'Test payment · ')+$('total').textContent
+  $('done').disabled=false
+ }catch{error('Square couldn’t load. Check your connection or open in Safari.',prepareCard)}
 }
 function edit(){
  if(busy)return
  key=null
- cue('back')
  page('choose')
 }
 $('edit').onclick=edit
@@ -158,9 +183,8 @@ function showReceipt(heading,info,note,action,callback){
 }
 form.onsubmit=async e=>{
  e.preventDefault()
- if(busy||!key||!qty)return
+ if(busy||!key||!qty||$('done').disabled||$('details').hidden)return
  busy=true
- cue('press')
  $('done').setAttribute('aria-busy','true')
  $('message').parentElement.hidden=true
  $('done').disabled=$('edit').disabled=true
@@ -172,7 +196,23 @@ form.onsubmit=async e=>{
   if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
   orderKey=signature
   const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
+  const source=event.square?await tokenize(event,data):null
   const answer=await reserve(event,data)
+  if(answer.receipt){
+   const receipt=answer.receipt
+   const url='/thanks.html?ref='+encodeURIComponent(receipt)
+   $('done').textContent='Confirming payment…'
+   // If the response is lost, check this same order. Never ask for a second payment.
+   const res=await fetch('/api/pay',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({receipt,source}),signal:AbortSignal.timeout(18000)}).catch(()=>null)
+   if(res&&[402,409,410,429,403].includes(res.status)){
+    const failure=await res.json()
+    if(res.status===402)key=crypto.randomUUID()
+    throw Object.assign(Error(failure.error),{status:res.status})
+   }
+   key=null
+   location.replace(url)
+   return
+  }
   if(answer.url){location.assign(answer.url);return}
   throw Error('Could not open checkout.')
  }catch(err){
@@ -223,7 +263,6 @@ async function status(){
  }
 }
 async function share(){
- cue('check')
  const url=event?.dm||event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
  try{
   if(navigator.share)await navigator.share({title,text:event?.dm?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat.`,url})

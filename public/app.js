@@ -40,13 +40,13 @@ const panels=[...document.querySelectorAll('.scene')],images=[...document.queryS
 const prev=$('#prev'),next=$('#next'),letter=$('.letter'),stage=$('#event')
 const routes=['#top','#class','#social','#events','#about','#mistletoe','#vendors','#ideas']
 const names=['Houston Mat Pilates Pop-Ups','The class','Our social','Events','About us','Mats & Mistletoe','Vendors','The idea box']
-function eventMark(title){
- title.setAttribute('aria-label',eventName)
- if(eventName!=='Galentine and Mimosas'){
+function eventMark(title,name=eventName){
+ title.setAttribute('aria-label',name)
+ if(name!=='Galentine and Mimosas'){
   title.classList.add('customName')
   title.replaceChildren(document.createElement('span'))
   title.firstChild.className='nameLine'
-  title.firstChild.textContent=eventName
+  title.firstChild.textContent=name
   return
  }
  title.classList.add('eventMark')
@@ -64,13 +64,16 @@ eventMark(document.querySelector('#upcoming .subhead'))
 
 const socialImage=images[3].querySelector('img')
 const friendsAlt=socialImage.alt
-const hero=$('#cover')
+const hero=$('#cover'),nightCTA=$('#nightCopy a')
 let position=0,slide=0,timer,touch
+// During January the night scene opens the reel and the toast artwork closes it.
+const art=index=>images[index%images.length]
+const teaser=()=>candlelight&&slide===images.length
 let inView=true
 function schedule(){
  clearTimeout(timer)
- if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch)return
- timer=setTimeout(()=>step(1),slide===0?(candlelight?7200:3500):2700)
+ if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
+ timer=setTimeout(()=>step(1),slide===0?3500:teaser()?2650:2050)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -92,22 +95,25 @@ const words=[...document.querySelectorAll('.motionWord')]
 const captions=['','Reformer Pilates','Mat Pilates','After class']
 let lastHome=0
 function caption(){
- kicker.textContent=slide?captions[slide]+' · Houston':eventWhen+' · Mat Pilates · Houston'
+ kicker.textContent=teaser()?'February · Coming soon':slide?captions[slide]+' · Houston':eventWhen+' · Mat Pilates · Houston'
 }
-eventMark(headline)
+eventMark(headline,candlelight?'Galentine and Mimosas':eventName)
 function render(index,dir=1){
  const changed=index!==slide
  slide=target=index
  theme()
  stage.style.setProperty('--direction',dir)
- stage.dataset.layout=['right','diagonal','left','center'][slide]
- images.forEach((fig,i)=>{
-  fig.classList.toggle('shown',slide===i)
-  fig.setAttribute('aria-hidden',slide!==i)
+ stage.classList.toggle('teaser',teaser())
+ const showTitle=!position&&(teaser()||(!slide&&!candlelight))
+ stage.dataset.layout=['right','diagonal','left','center'][slide%images.length]
+ images.forEach(fig=>{
+  const active=art(slide)===fig&&!(candlelight&&!slide)
+  fig.classList.toggle('shown',active)
+  fig.setAttribute('aria-hidden',!active)
  })
  words.forEach((word,i)=>word.classList.toggle('current',!position&&i+1===slide))
- headline.classList.toggle('current',!position&&!slide)
- headline.setAttribute('aria-hidden',!!slide)
+ headline.classList.toggle('current',showTitle)
+ headline.setAttribute('aria-hidden',!showTitle)
  if(!position){
   lastHome=index
   caption()
@@ -123,10 +129,11 @@ function show(index){
 async function step(direction){
  if(position||document.querySelector("dialog[open]"))return
  clearTimeout(timer)
- target=(target+direction+images.length)%images.length
+ const count=images.length+Number(candlelight)
+ target=(target+direction+count)%count
  const version=++revision
  exiting=true
- const img=images[target].querySelector('img')
+ const img=art(target).querySelector('img')
  if(!(candlelight&&target===0)&&!img.complete)await img.decode().catch(()=>{})
  if(version!==revision)return
  if(document.hidden||document.querySelector('dialog[open]')||touch){
@@ -223,6 +230,8 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft')step(-1)
  if(e.key==='ArrowRight')step(1)
 })
+for(const type of ['pointerenter','focus'])nightCTA?.addEventListener(type,()=>clearTimeout(timer))
+for(const type of ['pointerleave','blur'])nightCTA?.addEventListener(type,schedule)
 stage.addEventListener('touchstart',e=>{
  const p=e.touches[0]
  if(position||e.touches.length!==1||p.clientX<22||p.clientX>innerWidth-22)return
@@ -236,13 +245,13 @@ stage.addEventListener('touchmove',e=>{
  if(!tracking&&(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy)*1.35))return
  tracking=true
  const x=Math.tanh(dx/innerWidth*2)*32
- images[slide].style.transform='translate(-50%,-50%) translateX('+x+'px)'
+ art(slide).style.transform='translate(-50%,-50%) translateX('+x+'px)'
 },{passive:true})
 function finish(e){
  if(!touch)return
  const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY
  if(tracking){
-  const fig=images[slide],start=getComputedStyle(fig).transform
+  const fig=art(slide),start=getComputedStyle(fig).transform
   fig.style.transform=''
   fig.animate([{transform:start},{transform:'translate(-50%,-50%)'}],{duration:440,easing:easeOut})
   tracking=false
@@ -276,6 +285,7 @@ function configure(e){
  if(!position)document.title=names[0]+' | The Pilates Social HTX'
  caption()
  if(!candlelight){
+  if(slide===images.length||!slide)show(0)
   for(const el of document.querySelectorAll('#cover h1,#upcoming .subhead')){el.classList.remove('customName','eventMark');eventMark(el)}
   $('#together .copy').textContent='Meet the girls on the mats beside you. Stay for a photo together.'
  }

@@ -27,6 +27,12 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/orders')&&controls.squareCard){
+   controls.created=data.order
+   const item=data.order.line_items[0]
+   return Response.json({order:{...data.order,id:'order-'+data.order.reference_id,total_money:{amount:item.base_price_money.amount*Number(item.quantity),currency:'USD'}}})
+  }
+  if(url.endsWith('/payments')&&controls.squareCard)return controls.squareCard(data)
   if(url.endsWith('/online-checkout/payment-links')){
    if(controls.rejectLink)return controls.rejectLink()
    const id=data.idempotency_key
@@ -377,4 +383,70 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal((await request('checkout',{...input,key:crypto.randomUUID()})).status,409)
  assert.equal((await request('checkout',input)).status,200)
  assert.equal(links.size,1)
+})
+
+async function embeddedFixture(){
+ const f=setup()
+ f.env.SANDBOX_SQUARE_EMBEDDED='enabled'
+ f.env.SANDBOX_SQUARE_APPLICATION_ID='sandbox-fixture'
+ await f.open()
+ const sent=[]
+ f.controls.squareCard=data=>{
+  sent.push(data)
+  const {location_id,amount_money,order_id}=data
+  f.controls.payment={location_id,amount_money,order_id,id:'payment-1',status:'COMPLETED',source_type:'CARD'}
+  return Response.json({payment:f.controls.payment})
+ }
+ const submit=(receipt,origin=f.env.SANDBOX_URL,source='cnon:fixture')=>f.request('pay',{source,receipt},{Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin})
+ return {...f,sent,submit}
+}
+test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
+ const f=await embeddedFixture()
+ const e=await f.get('ticket-event')
+ assert.deepEqual(e.square,{appId:'sandbox-fixture',locationId:'venue'})
+ const input={...await f.order(2,2),embedded:true}
+ assert.equal((await f.request('checkout',{...input,total:1})).status,409)
+ assert.equal((await f.request('checkout',{...input,consent:false})).status,400)
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.links.size,0)
+ assert.equal((await f.submit(receipt,'https://external.invalid')).status,403)
+ assert.equal((await f.submit(receipt.split('.')[0]+'.'+'b'.repeat(40))).status,403)
+ assert.equal((await f.submit(receipt,undefined,'EXTERNAL')).status,400)
+ assert.equal(f.sent.length,0)
+ await Promise.all([f.submit(receipt),f.submit(receipt)])
+ assert.equal(f.sent.length,1)
+ assert.equal(f.sent[0].amount_money.amount,8300)
+ assert.equal(f.sent[0].source_id,'cnon:fixture')
+ assert.equal(f.sent[0].idempotency_key,receipt.split('.')[0])
+ assert.equal((await f.get('status?ref='+receipt)).ids.length,2)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.mail.length,1)
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent.length,1)
+})
+test('Embedded checkout releases the hold after a definite decline and refuses expired attempts',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ const {receipt}=await f.get('checkout',input)
+ f.controls.squareCard=()=>Response.json({errors:[{code:'CARD_DECLINED'}]},{status:400})
+ assert.equal((await f.submit(receipt)).status,402)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ const again=await f.get('checkout',{...input,key:crypto.randomUUID()})
+ f.advance(1800001)
+ assert.equal((await f.submit(again.receipt)).status,409)
+ assert.equal(f.mail.length,0)
+})
+test('Embedded payment cannot bypass closed sales or retry an ambiguous charge',async()=>{
+ const f=await embeddedFixture()
+ const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+ f.env.MAINTENANCE='1'
+ assert.equal((await f.submit(receipt)).status,410)
+ delete f.env.MAINTENANCE
+ let calls=0
+ f.controls.squareCard=()=>{calls++;throw Error('Lost response')}
+ assert.equal((await f.submit(receipt)).status,503)
+ await f.submit(receipt)
+ assert.equal(calls,1)
+ assert.equal((await f.get('status?ref='+receipt)).status,'pending')
+ assert.equal(f.mail.length,0)
 })
