@@ -1,3 +1,4 @@
+import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
 import adminHTML from './lib/admin.mjs'
@@ -52,10 +53,16 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   if(cfg.prelaunch&&post&&['/api/checkout','/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/resend-email'].includes(p))return json({error:'Sales and vendor sign-ups are closed for now.'},410)
   if((!cfg.live&&!cfg.prelaunch)||p==='/admin'||p.startsWith('/api/admin')){
    requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
-   if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))){
-    await limit(store,ip,'auth',14,now)
-    return json({},401,{'WWW-Authenticate':'Basic realm="Pilates Social Studio", charset="UTF-8"'})
+   if(post&&p==='/api/admin/session'){
+    requireOK(req.headers.get('x-studio')==='1'&&req.headers.get('origin')===url.origin,403)
+    return await session(req,cfg,store,await body(req,2048),now,()=>limit(store,ip,'login',12,now))
    }
+   if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))&&!await unlocked(req,cfg,store,now)){
+    if(get&&p==='/admin')return await signIn(req,cfg,store,now)
+    await limit(store,ip,'auth',14,now)
+    return json({},401,!cfg.live&&!cfg.prelaunch&&!p.startsWith('/api/admin')?{'WWW-Authenticate':'Basic realm="Pilates Social Studio", charset="UTF-8"'}:{})
+   }
+   if(post&&req.headers.has('cookie')&&!req.headers.has('authorization'))requireOK(req.headers.get('origin')===url.origin,403)
   }
   if(post&&p==='/api/visit'){
    requireOK(req.headers.get('origin')===url.origin,403)
@@ -134,7 +141,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const response=new Response(result.body,result)
     const cdn=cfg.live?'https://web.squarecdn.com':'https://sandbox.web.squarecdn.com'
     const pci=cfg.live?'https://pci-connect.squareup.com':'https://pci-connect.squareupsandbox.com'
-    response.headers.set('Content-Security-Policy',`default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' ${cdn}; frame-src ${cdn}; connect-src 'self' ${cdn} ${pci} https://o160250.ingest.sentry.io; style-src 'self' 'unsafe-inline' ${cdn}; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net`)
+    response.headers.set('Content-Security-Policy',`default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: ${cdn}; script-src 'self' ${cdn}; frame-src ${cdn}; connect-src 'self' ${cdn} ${pci} https://o160250.ingest.sentry.io; style-src 'self' 'unsafe-inline' ${cdn}; font-src 'self' https://cash-f.squarecdn.com https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net`)
     response.headers.set('Cache-Control','private,no-store')
     return response
    }

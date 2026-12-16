@@ -320,7 +320,7 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
   assert.match(email.html,/cid:skyline/)
   assert.equal(email.html.match(/Show this QR at check-in/g).length,qty)
   assert.doesNotMatch(email.html,/Wallet|Preview|Sample Guest/)
-  assert.match(email.html,/Bring your own mat/)
+  assert.match(email.html,/Bring your own mat if you have one. If not, we have a few you can borrow/)
   assert.match(email.html,/PRIVATE FIXTURE/)
   assert.match(email.html,/7:00 PM CT/)
   assert.ok(email.html.includes(qty===1?'$41.50':'$83.00'))
@@ -449,4 +449,41 @@ test('Embedded payment cannot bypass closed sales or retry an ambiguous charge',
  assert.equal(calls,1)
  assert.equal((await f.get('status?ref='+receipt)).status,'pending')
  assert.equal(f.mail.length,0)
+})
+
+test('Studio PIN needs a trusted device, revokes sessions and expires',async()=>{
+ const {request,env,advance}=setup()
+ const site=env.SANDBOX_URL, password=env.SANDBOX_OWNER_PASSWORD
+ const screen=()=>handle(new Request(site+'/admin'),{},env)
+ const page=await screen()
+ assert.equal(page.status,401)
+ assert.equal(page.headers.has('www-authenticate'),false)
+ assert.match(await page.text(),/Studio sign in/)
+ const send=(data,cookie='')=>request('admin/session',data,{cookie,origin:site,'X-Studio':'1'})
+ const pin={action:'pin',pin:'0000'}
+ assert.equal((await send(pin)).status,401)
+ assert.equal((await send({...pin,action:'password',password:'wrong'})).status,401)
+ const login=await send({...pin,action:'password',password})
+ assert.equal(login.status,200)
+ const [device,session]=login.headers.getSetCookie().map(line=>{
+  assert.match(line,/Secure; HttpOnly; Path=\/; SameSite=Strict/)
+  return line.split(';')[0]
+ })
+ const orders=cookie=>request('admin/orders',null,{cookie}).then(r=>r.status)
+ assert.equal(await orders(session),200)
+ assert.equal(await orders(device),401)
+ assert.equal((await send({action:'lock'},session)).status,200)
+ assert.equal(await orders(session),401)
+ const unlock=await send(pin,device)
+ assert.equal(unlock.status,200)
+ const second=unlock.headers.get('set-cookie').split(';')[0]
+ assert.equal(await orders(second),200)
+ advance(1801000)
+ assert.equal(await orders(second),401)
+ for(let i=0;i<5;i++)assert.equal((await send({...pin,pin:'9876'},device)).status,401)
+ assert.equal((await send(pin,device)).status,401)
+ const again=await send({...pin,action:'password',password})
+ const token=again.headers.getSetCookie()[0].split(';')[0]
+ await send({action:'forget'},token)
+ assert.equal((await send(pin,token)).status,401)
 })
