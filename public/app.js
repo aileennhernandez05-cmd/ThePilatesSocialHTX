@@ -4,7 +4,14 @@ let eventName='Candlelight with a View',eventWhen='January 22 · 7 PM'
 let candlelight=document.body.classList.contains('night')
 function theme(){
  const show=candlelight&&slide===0&&(position===0||position===3)
+ const crossing=document.body.classList.contains('night')&&!show&&!position&&motion.matches
  document.body.classList.toggle('night',show)
+ if(crossing){
+  // Let the candlelight fade before the incoming subject settles.
+  for(const selector of ['.studio','.backtype','#discover']){
+   $(selector).animate([{opacity:0},{opacity:1}],{delay:260,duration:680,easing:'ease-in-out',fill:'backwards'})
+  }
+ }
  $('#nightCopy').inert=!show
  document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
 }
@@ -72,7 +79,7 @@ let inView=true
 function schedule(){
  clearTimeout(timer)
  if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
- timer=setTimeout(()=>step(1),slide===0?3100:teaser()?2300:1800)
+ timer=setTimeout(()=>step(1),slide===0?3600:teaser()?2650:2150)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')

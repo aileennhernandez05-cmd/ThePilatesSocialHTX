@@ -3,7 +3,7 @@ import {invite,reserveVendor} from './lib/vendor-booking.mjs'
 import adminHTML from './lib/admin.mjs'
 import {ideaApi} from './lib/ideas.mjs'
 import {hostedStore,change} from './lib/store.mjs'
-import {configuration,verifySandbox,calendar,publicEvent,saveEvent,sold,tickets,requireOK,hash,same} from './lib/core.mjs'
+import {recordVisit,configuration,verifySandbox,calendar,publicEvent,saveEvent,sold,tickets,requireOK,hash,same} from './lib/core.mjs'
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private,no-store','Referrer-Policy':'no-referrer',...headers}})
 async function body(req,max=65536){
  requireOK(req.headers.get('content-type')?.startsWith('application/json')&&!['cross-site','same-site'].includes(req.headers.get('sec-fetch-site')),403)
@@ -56,6 +56,13 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     await limit(store,ip,'auth',14,now)
     return json({},401,{'WWW-Authenticate':'Basic realm="Pilates Social Studio", charset="UTF-8"'})
    }
+  }
+  if(post&&p==='/api/visit'){
+   requireOK(req.headers.get('origin')===url.origin,403)
+   const d=await body(req,256)
+   await limit(store,ip,'visit',90,now)
+   await recordVisit(store,d,now)
+   return new Response(null,{status:204})
   }
   if(p==='/api/ideas'||p==='/api/admin/ideas'||p.startsWith('/api/admin/ideas/'))return await ideaApi(req,env,p)
   if(p==='/admin'||p.startsWith('/api/admin')){

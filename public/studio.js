@@ -145,6 +145,17 @@ function overview(){
   box.append(node('small',label),node('strong',value))
   $('metrics').append(box)
  }
+ $('journey').hidden=!data.journey
+ if(data.journey){
+  const j=data.journey
+  $('steps').replaceChildren()
+  for(const [label,value] of [['Page views',j.views],['Get tickets',j.starts],['Pay clicked',j.submits],['Paid visits',j.paid]]){
+   const box=node('div','')
+   box.append(node('small',label),node('strong',value))
+   $('steps').append(box)
+  }
+  $('idle').textContent=j.idle+' unfinished after 30 min'
+ }
  $('reviewLink').hidden=!s.review
  $('reviewCount').textContent=s.review+' to review ›'
  $('classes').replaceChildren()
