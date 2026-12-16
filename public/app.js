@@ -5,7 +5,6 @@ let candlelight=document.body.classList.contains('night')
 function theme(){
  const show=candlelight&&slide===0&&(position===0||position===3)
  document.body.classList.toggle('night',show)
- if(show)$('#nightCopy span').textContent=position===3?'Drake × Rihanna · Bring your own mat':'Drake × Rihanna all night'
  $('#nightCopy').inert=!show
  document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
 }
@@ -95,7 +94,7 @@ const words=[...document.querySelectorAll('.motionWord')]
 const captions=['','Reformer Pilates','Mat Pilates','After class']
 let lastHome=0
 function caption(){
- kicker.textContent=teaser()?'February · Coming soon':slide?captions[slide]+' · Houston':eventWhen+' · Mat Pilates · Houston'
+ kicker.textContent=teaser()?'February · Coming soon':slide?captions[slide]:eventWhen+' · Mat Pilates · Houston'
 }
 eventMark(headline,candlelight?'Galentine and Mimosas':eventName)
 function render(index,dir=1){
