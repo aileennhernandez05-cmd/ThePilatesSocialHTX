@@ -6,8 +6,6 @@
   clearTimeout(release)
   cancelAnimationFrame(frame)
   frame=0
-  stage.style.removeProperty('--pan')
-  stage.style.removeProperty('--tilt')
   if(!active)return
   active.classList.remove('lifting')
   for(const key of ['--x','--y','--angle','--shade'])active.style.removeProperty(key)
@@ -16,12 +14,6 @@
  }
  const apply=()=>{
   frame=0
-  if(document.body.classList.contains('night')&&!reduce.matches&&!document.querySelector('dialog[open]')){
-   const rect=stage.getBoundingClientRect()
-   stage.style.setProperty('--pan',(last.clientX/rect.width-.5)*-22+'px')
-   stage.style.setProperty('--tilt',((last.clientY-rect.top)/rect.height-.5)*-14+'px')
-   return
-  }
   const figure=stage.querySelector('.shown')
   if(!figure||reduce.matches||document.querySelector('dialog[open]'))return reset()
   const r=figure.getBoundingClientRect()
