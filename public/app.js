@@ -72,7 +72,7 @@ let inView=true
 function schedule(){
  clearTimeout(timer)
  if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
- timer=setTimeout(()=>step(1),slide===0?3500:teaser()?2650:2050)
+ timer=setTimeout(()=>step(1),slide===0?2650:teaser()?1950:1550)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -116,7 +116,7 @@ function render(index,dir=1){
  if(!position){
   lastHome=index
   caption()
-  if(changed&&motion.matches)kicker.animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:510,easing:easeOut})
+  if(changed&&motion.matches)kicker.animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:320,easing:easeOut})
  }
  exiting=false
  schedule()
