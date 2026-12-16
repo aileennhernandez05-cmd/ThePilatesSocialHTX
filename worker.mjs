@@ -55,7 +55,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
    if(post&&p==='/api/admin/session'){
     requireOK(req.headers.get('x-studio')==='1'&&req.headers.get('origin')===url.origin,403)
-    return await session(req,cfg,store,await body(req,2048),now,()=>limit(store,ip,'login',12,now))
+    return await session(req,cfg,store,await body(req,2048),now,()=>limit(store,ip,'login',12,now),transport)
    }
    if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))&&!await unlocked(req,cfg,store,now)){
     if(get&&p==='/admin')return await signIn(req,cfg,store,now)
@@ -123,7 +123,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const template=await env.ASSETS.fetch(new Request(new URL('/tickets.html',url.origin)))
     requireOK(template.ok,503)
     const html=(await template.text()).replace('<body class="byNight">','<body class="byNight" data-preview>')
-     .replace('/tickets.js?v=borrow1','/tickets.js?v=walkthrough1')
+     .replace('/tickets.js?v=names1','/tickets.js?v=walkthrough2')
      .replace('<title>Tickets','<title>Checkout preview')
      .replace('<main>', '<p class="note" role="note">Preview only · No charge or reservation</p><main>')
     return new Response(html,{headers:{
