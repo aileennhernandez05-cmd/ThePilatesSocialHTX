@@ -279,3 +279,22 @@ body.byNight{background:#111015;color:#fff5ea}
  .byNight #release h2{margin:10px auto;font-size:36px;max-width:100%}
  .byNight #release .primary{margin-top:18px}
 }
+.matNote{font-size:14px;margin-bottom:12px;color:var(--text)}
+.byNight .stub{--ink:#321923;--rose:#603240;--text:#63494c;--line:#58333530}
+.byNight :is(#choose,#details) h2{color:var(--ink)}
+.byNight .stub .primary{background:#361e29;color:#fff6ee}
+.byNight #times label:has(:checked){background:#f7e7df;border-color:#b99887}
+.byNight .matNote{letter-spacing:.01em}
+.byNight .stub .primary:active{transform:scale(.98)}
+.byNight #times label:only-child{display:flex;justify-content:center;align-items:center;gap:10px}
+.byNight #times label:only-child:before{top:calc(50% - 4px)}
+.byNight #choose .mode{font-size:10px}
+@media(max-width:780px){
+ .byNight .stub:has(#choose:not([hidden])){padding-block:18px}
+ .byNight .ticket:has(:is(#details,#choose):not([hidden])) .poster{min-height:clamp(142px,21svh,192px);gap:8px;padding-block:12px}
+ .byNight .ticket:has(:is(#details,#choose):not([hidden])) h1{font-size:min(12cqw,5.3svh)}
+ .byNight #choose .heading{margin-bottom:12px}
+ .byNight .quantity{padding:12px 0}
+ .byNight .price{margin:12px 0}
+ .byNight .matNote{margin-bottom:6px}
+}

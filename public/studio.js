@@ -257,7 +257,7 @@ function review(v){
 const field=k=>$('fields').elements.namedItem(k)
 function slot({at='',duration=45,capacity=null}={}){
  const row=node('div','','session')
- row.innerHTML='<label>Start<input type="time" required></label><label>Minutes<input type="number" min="1" max="600" inputmode="numeric" required></label><label>Seats<input type="number" min="0" max="10000" inputmode="numeric" placeholder="TBD"></label>'
+ row.innerHTML='<label>Start<input type="time" required></label><label>Minutes<input type="number" min="1" max="600" inputmode="numeric" placeholder="Optional"></label><label>Seats<input type="number" min="0" max="10000" inputmode="numeric" placeholder="TBD"></label>'
  const inputs=row.querySelectorAll('input')
  inputs[0].value=at;inputs[1].value=duration??'';inputs[2].value=capacity??''
  const b=button('×',()=>{row.remove();calc()},'')
@@ -276,6 +276,11 @@ function edit(e){
  $('editTitle').textContent=e?'Edit event':'New event'
  editing=e||{id:crypto.randomUUID(),title:'',date:'',when:'',venue:'',price:featured.price,fee:featured.fee,limit:featured.limit,state:'draft',sessions:[{}]}
  for(const k of ['title','date','when','opens','closes','address','waiver','waiverVersion','venue','limit','state','price','fee'])field(k).value=['price','fee'].includes(k)?(editing[k]/100).toFixed(2):(editing[k]??'')
+ if(editing.id==='candlelight-2027'&&!editing.opens&&!editing.closes){
+  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(p=>[p.type,p.value]))
+  field('opens').value=parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute
+  field('closes').value='2027-01-22T19:00'
+ }
  field('accepted').checked=!!editing.accepted
  $('times').replaceChildren()
  editing.sessions.forEach(slot)
@@ -299,7 +304,7 @@ $('fields').onsubmit=async e=>{
  event.limit=+field('limit').value
  event.sessions=Array.from($('times').children,row=>{
   const [at,duration,capacity]=row.querySelectorAll('input')
-  return {at:at.value,duration:+duration.value,capacity:capacity.value===''?null:+capacity.value}
+  return {at:at.value,duration:duration.value?+duration.value:null,capacity:capacity.value===''?null:+capacity.value}
  })
  saving=true
  try{

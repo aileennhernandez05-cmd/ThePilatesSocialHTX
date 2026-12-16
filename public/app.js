@@ -263,7 +263,7 @@ function configure(e){
  names[0]='Houston Mat Pilates Pop-Ups'
  const line=candlelight?'January 22 · 7 PM · Forme HTX':eventWhen+' · Houston'
  if(candlelight&&!e.dm){
-  $('#nightCopy a').textContent='View tickets'
+  $('#nightCopy a').textContent=e.mode==='live'&&e.window==='open'?'Get tickets · $'+((e.price+e.fee)/100).toFixed(2):'View tickets'
   $('#nightCopy a').href='/tickets'
  }
  if(e.dm){

@@ -47,6 +47,8 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
   if(p==='/api/webhook'&&post)return json(await core.webhook(await req.text(),req.headers.get('x-square-hmacsha256-signature')))
+  const vendorsClosed=cfg.live||cfg.prelaunch
+  if(vendorsClosed&&post&&['/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/admin/vendor-link'].includes(p))return json({error:'Vendor bookings are closed.'},410)
   if(cfg.prelaunch&&post&&['/api/checkout','/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/resend-email'].includes(p))return json({error:'Sales and vendor sign-ups are closed for now.'},410)
   if((!cfg.live&&!cfg.prelaunch)||p==='/admin'||p.startsWith('/api/admin')){
    requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
@@ -96,7 +98,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(direct||(publicPage(path)&&wantsMarkdown)){
     const key=direct||path
     const event=['/','/events'].includes(key)?await publicEvent(store,cfg,now):null
-    return new Response(pageMarkdown(key,event,cfg.prelaunch),{headers:{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'private,no-store',Vary:'Accept','X-Robots-Tag':'noindex'}})
+    return new Response(pageMarkdown(key,event,vendorsClosed),{headers:{'Content-Type':'text/markdown; charset=utf-8','Cache-Control':'private,no-store',Vary:'Accept','X-Robots-Tag':'noindex'}})
    }
    if(path==='/contact'||path==='/about'||path==='/events'||path==='/events/mats-and-mistletoe'){
     const event=path==='/events'?await publicEvent(store,cfg,now):null
@@ -112,7 +114,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    }
    const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
    if(result.ok&&['/','/vendors'].includes(canonical)){
-    const html=decorate(await result.text(),canonical,cfg.prelaunch,canonical==='/'?await publicEvent(store,cfg,now):null)
+    const html=decorate(await result.text(),canonical,vendorsClosed,canonical==='/'?await publicEvent(store,cfg,now):null)
     return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    if(result.ok&&file==='/links/index.html'){
@@ -127,7 +129,11 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   }
   if(get){
    if(p==='/api/event'||p==='/api/ticket-event')return json(await publicEvent(store,cfg,now))
-   if(p==='/api/sold')return json(await sold(store,now))
+   if(p==='/api/sold'){
+    if(!cfg.live&&!cfg.prelaunch)return json(await sold(store,now))
+    const e=await publicEvent(store,cfg,now)
+    return json({soldOut:e.sessions?.every(s=>s.maxOrder===0)??null})
+   }
    if(p==='/api/status')return json(await core.status(url.searchParams.get('ref')))
   }
   if(post){

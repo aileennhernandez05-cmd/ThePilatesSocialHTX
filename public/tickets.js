@@ -1,5 +1,5 @@
 import {cue,enter,updatePaper,stamp,clearStamp} from './ticket-motion.js'
-import {buildOrder,remaining,reserve} from './ticketing.js'
+import {buildOrder,reserve} from './ticketing.js?v=live1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -63,7 +63,7 @@ function update(sound){
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
  $('continue').textContent=qty?'Continue':'Sold out'
- updatePaper(selected(),slot?.name,qty,prior)
+ updatePaper(selected(),event.candlelight?'Houston':slot?.name,qty,prior)
  if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
 $('minus').onclick=()=>{qty--;update('remove')}
@@ -96,12 +96,12 @@ async function load(keepReceipt=false){
    page('release')
    return
   }
-  const available=await remaining(event)
+  const available=event.sessions.map(s=>s.maxOrder)
   if(current!==serial)return
   const live=event.mode==='live'
   document.querySelectorAll('.mode').forEach(b=>b.textContent=live?'Houston':'Sandbox')
   $('notice').textContent=live?'Your total includes all fees.':'Test payments only.'
-  $('privacy').textContent=live?'You’ll finish on Square. Your address and tickets arrive by email.':'Use test details only. Square will open in sandbox mode.'
+  $('privacy').textContent=live?'You’ll finish on Square. Your tickets and the venue address arrive by email.':'Use test details only. Square will open in sandbox mode.'
   $('waiver').textContent=event.waiver
   $('times').replaceChildren()
   slots=event.sessions.map((s,i)=>{
@@ -109,7 +109,7 @@ async function load(keepReceipt=false){
    input.type='radio';input.name='class';input.value=i+1
    input.disabled=!available[i];input.onchange=()=>update('time')
    const name=time(s.at)
-   hint.textContent=available[i]?s.duration+' min':'Sold out'
+   hint.textContent=available[i]?(s.duration?s.duration+' min':'CT'):'Sold out'
    el.append(input,name,hint)
    $('times').append(el)
    return {input,name,available:available[i]}
@@ -119,7 +119,7 @@ async function load(keepReceipt=false){
   clearStamp()
   page('choose')
   update()
-  if(!qty)error('Check again for released seats.',load)
+  if(!qty)error('This class is full. Check again for released tickets.',load)
  }catch{if(current===serial){page('load');$('load').hidden=true;error('We couldn’t load class availability.',load)}}
 }
 $('continue').onclick=()=>{
@@ -196,7 +196,7 @@ async function status(){
  try{
   const answer=await get('/api/status?ref='+encodeURIComponent(ref))
   const live=answer.mode==='live'
-  if(answer.title)label(answer.title,answer.date,answer.venue)
+  if(answer.title){event=answer;label(answer.title,answer.date,answer.venue)}
   if(answer.status==='pending'&&++attempts<20){
    receiptTimer=setTimeout(status,2000);return
   }
@@ -222,7 +222,7 @@ async function share(){
  cue('check')
  const url=event?.dm||event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:event?.dm?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Follow The Pilates Social for ticket updates.`,url})
+  if(navigator.share)await navigator.share({title,text:event?.dm?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)
