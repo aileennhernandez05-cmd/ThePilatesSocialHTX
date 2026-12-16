@@ -119,6 +119,18 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const event=path==='/events'?await publicEvent(store,cfg,now):null
     return new Response(guide(path,event),{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-store',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
+   if(path==='/tickets/preview'){
+    const template=await env.ASSETS.fetch(new Request(new URL('/tickets.html',url.origin)))
+    requireOK(template.ok,503)
+    const html=(await template.text()).replace('<body class="byNight">','<body class="byNight" data-preview>')
+     .replace('/tickets.js?v=borrow1','/tickets.js?v=walkthrough1')
+     .replace('<title>Tickets','<title>Checkout preview')
+     .replace('<main>', '<p class="note" role="note">Preview only · No charge or reservation</p><main>')
+    return new Response(html,{headers:{
+     'Content-Type':'text/html; charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex, nofollow',
+     'Content-Security-Policy':"default-src 'self'; connect-src 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    }})
+   }
    const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
    const asset=new URL(file,url.origin)
    if(asset.origin!==url.origin)return json({},404)
