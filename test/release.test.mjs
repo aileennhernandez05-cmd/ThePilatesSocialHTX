@@ -29,14 +29,14 @@ for(const target of ['production','staging']){
   assert.equal(config.d1_databases[0].database_id,id)
   assert.equal(config.vars.PSHTX_CONTEXT,prod?'live':'sandbox')
   if(prod){
-   assert.deepEqual(config.vars,{PSHTX_CONTEXT:'live',PSHTX_ORIGIN:'https://pilatessocialhtx.com',SQUARE_ENV:'production'})
+   assert.deepEqual(config.vars,{PSHTX_CONTEXT:'live',PSHTX_ORIGIN:'https://pilatessocialhtx.com',SQUARE_ENV:'production',SQUARE_EMBEDDED:'enabled'})
    assert.equal(config.workers_dev,false)
   }else assert.equal(config.vars.SANDBOX_URL,url)
   assert.deepEqual(config.triggers.crons,prod?[]:['*/5 * * * *'])
   assert.ok(!config.vars.PSHTX_LIVE_SALES)
   if(prod){
    const source=readFileSync(join(cwd,file),'utf8')
-   for(const edit of [source.replace('"live"','"prelaunch"'),source.replace('"production"','"sandbox"'),source.replace('"vars": {','"vars": {"PSHTX_LIVE_SALES":"enabled",'),source.replace('pilatessocialhtx.com','example.org')]){
+   for(const edit of [source.replace('"SQUARE_EMBEDDED": "enabled"','"SQUARE_EMBEDDED": "disabled"'),source.replace('"live"','"prelaunch"'),source.replace('"production"','"sandbox"'),source.replace('"vars": {','"vars": {"PSHTX_LIVE_SALES":"enabled",'),source.replace('pilatessocialhtx.com','example.org')]){
     writeFileSync(join(cwd,file),edit)
     assert.equal(run({}),1)
     assert.ok(!existsSync(output))

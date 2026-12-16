@@ -25,6 +25,7 @@
   "vars": {
     "PSHTX_CONTEXT": "live",
     "SQUARE_ENV": "production",
+    "SQUARE_EMBEDDED": "enabled",
     "PSHTX_ORIGIN": "https://pilatessocialhtx.com"
   },
   "d1_databases": [

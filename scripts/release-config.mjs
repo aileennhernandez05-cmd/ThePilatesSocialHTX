@@ -21,7 +21,7 @@ assert(cfg.name===worker&&db.database_name===worker&&db.binding==='DB')
 assert(cfg.assets.run_worker_first&&cfg.preview_urls===false)
 if(production){
  assert.equal(cfg.workers_dev,false)
- assert.deepEqual(cfg.vars,{PSHTX_CONTEXT:'live',SQUARE_ENV:'production',PSHTX_ORIGIN:'https://pilatessocialhtx.com'})
+ assert.deepEqual(cfg.vars,{PSHTX_CONTEXT:'live',SQUARE_ENV:'production',SQUARE_EMBEDDED:'enabled',PSHTX_ORIGIN:'https://pilatessocialhtx.com'})
 }else{
  assert.equal(cfg.vars.PSHTX_CONTEXT,'sandbox')
  assert.ok(!('PSHTX_LIVE_SALES' in cfg.vars))
