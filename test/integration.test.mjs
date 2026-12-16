@@ -513,3 +513,13 @@ test('Studio enrollment verifies a single-use code bound to the PIN and browser'
  advance(301000)
  assert.equal((await send('verify',next,otp)).status,401)
 })
+
+test('Wallet settings are opt-in and scoped to this Square environment',async()=>{
+ const f=await embeddedFixture()
+ f.env.SQUARE_APPLE_PAY='enabled'
+ assert.equal((await f.get('ticket-event')).square.applePay,undefined)
+ f.env.SANDBOX_SQUARE_GOOGLE_PAY='enabled'
+ f.env.SANDBOX_SQUARE_APPLE_PAY='enabled'
+ const e=await f.get('ticket-event')
+ assert.deepEqual(e.square,{appId:'sandbox-fixture',locationId:'venue',googlePay:true,applePay:true})
+})
