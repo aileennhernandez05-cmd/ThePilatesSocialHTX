@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css">
-<script type="module" src="/tickets.js"></script>
+<link rel="stylesheet" href="/tickets.css?v=night1">
+<script type="module" src="/tickets.js?v=night1"></script>
 </head>
 <body>
 <header>
@@ -28,15 +28,15 @@
   <img class="ps" src="/ps.svg" alt="">
   <div class="title">
    <p class="label">Mat Pilates <i>·</i> <span id="foilTime">Social</span></p>
-   <h1 id="title">Galentine <em>&amp; Mimosas</em></h1>
+   <h1 id="title">The Pilates Social</h1>
   </div>
-  <button class="glass" id="glass" type="button" aria-label="Clink the glasses">
+  <button hidden class="glass" id="glass" type="button" aria-label="Clink the glasses">
    <span class="pour" aria-hidden="true">
-    <img src="/toast.webp" fetchpriority="high" width="1254" height="1254" alt="" class="toast" draggable="false">
+    <img data-src="/toast.webp" width="1254" height="1254" alt="" class="toast" draggable="false">
     <i class="gleam rim"></i><i class="gleam coupe"></i>
    </span>
   </button>
-  <p class="where" id="where">February · Houston, TX</p>
+  <p class="where" id="where">Houston, TX</p>
  </section>
  <div class="stub">
   <section id="load" role="status">Finding your event…</section>

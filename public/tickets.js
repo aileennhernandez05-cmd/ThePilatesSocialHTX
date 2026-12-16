@@ -27,7 +27,17 @@ function error(message,retry){
  $('retry').onclick=retry||null
 }
 function label(title,when,place){
- if(title==='Galentine and Mimosas'){
+ const night=!!event?.candlelight
+ document.body.classList.toggle('byNight',night)
+ document.querySelector('meta[name="theme-color"]').content=night?'#101015':'#fbe4e6'
+ $('glass').hidden=title!=='Galentine and Mimosas'
+ if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
+ if(night){
+  $('title').className=''
+  $('title').innerHTML='Candlelight <em>with a View</em>'
+  $('foilTime').textContent='Houston'
+  when='Fri, Jan 22 · 7 PM'
+ }else if(title==='Galentine and Mimosas'){
   $('title').className=''
   $('title').innerHTML='Galentine <em>&amp; Mimosas</em>'
  }else{
@@ -73,6 +83,12 @@ async function load(keepReceipt=false){
   const when=event.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):event.when
   label(event.title,when,event.venue)
   if(event.mode==='closed'||query.get('view')==='release'||event.window!=='open'){
+   const link=document.querySelector('#release .primary')
+   link.href=event.dm?'https://ig.me/m/thepilatessocialhtx':'https://www.instagram.com/thepilatessocialhtx/'
+   link.textContent=event.dm?'DM us for a ticket':'Follow on Instagram'
+   if($('profile'))$('profile').hidden=!event.dm
+   $('releaseTitle').textContent=event.dm?'Friday night Pilates':'Tickets coming soon'
+   $('releaseMessage').textContent=event.dm?'Drake × Rihanna all night. Bring your own mat. Message us with how many spots you’d like.':'Follow us on Instagram for ticket updates.'
    if(event.window==='ended'){
     $('releaseTitle').textContent='Sales have closed'
     $('releaseMessage').textContent='Follow us for the next Houston pop-up.'
@@ -204,9 +220,9 @@ async function status(){
 }
 async function share(){
  cue('check')
- const url=event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
+ const url=event?.dm||event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:`Join me for ${title} in Houston? Follow The Pilates Social for ticket updates.`,url})
+  if(navigator.share)await navigator.share({title,text:event?.dm?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Follow The Pilates Social for ticket updates.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)

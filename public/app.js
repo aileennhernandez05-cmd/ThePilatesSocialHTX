@@ -1,6 +1,14 @@
 const $=s=>document.querySelector(s)
 const info=$('#details')
-let eventName='Galentine and Mimosas',eventWhen='February'
+let eventName='Candlelight with a View',eventWhen='January 22 · 7 PM'
+let candlelight=document.body.classList.contains('night')
+function theme(){
+ const show=candlelight&&slide===0&&(position===0||position===3)
+ document.body.classList.toggle('night',show)
+ if(show)$('#nightCopy span').textContent=position===3?'Drake × Rihanna · Bring your own mat':'Drake × Rihanna all night'
+ $('#nightCopy').inert=!show
+ document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
+}
 const motion=matchMedia('(prefers-reduced-motion: no-preference)')
 
 const sharing=$('#sharing')
@@ -62,7 +70,7 @@ let inView=true
 function schedule(){
  clearTimeout(timer)
  if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch)return
- timer=setTimeout(()=>step(1),slide===0?3500:2700)
+ timer=setTimeout(()=>step(1),slide===0?(candlelight?7200:3500):2700)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -90,6 +98,7 @@ eventMark(headline)
 function render(index,dir=1){
  const changed=index!==slide
  slide=target=index
+ theme()
  stage.style.setProperty('--direction',dir)
  stage.dataset.layout=['right','diagonal','left','center'][slide]
  images.forEach((fig,i)=>{
@@ -118,7 +127,7 @@ async function step(direction){
  const version=++revision
  exiting=true
  const img=images[target].querySelector('img')
- if(!img.complete)await img.decode().catch(()=>{})
+ if(!(candlelight&&target===0)&&!img.complete)await img.decode().catch(()=>{})
  if(version!==revision)return
  if(document.hidden||document.querySelector('dialog[open]')||touch){
   target=slide
@@ -246,15 +255,28 @@ stage.addEventListener('touchend',finish)
 stage.addEventListener('touchcancel',finish)
 
 function configure(e){
+ candlelight=!!e.candlelight
+ theme()
  eventName=e.title
  eventWhen=e.date?new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):e.when
 
  names[0]='Houston Mat Pilates Pop-Ups'
- const line=eventWhen+' · Houston'
+ const line=candlelight?'January 22 · 7 PM · Forme HTX':eventWhen+' · Houston'
+ if(candlelight&&!e.dm){
+  $('#nightCopy a').textContent='View tickets'
+  $('#nightCopy a').href='/tickets'
+ }
+ if(e.dm){
+  $('#sharing input').value=location.origin+'/tickets'
+  $('#nightCopy a').textContent='DM us for a ticket'
+  $('#nightCopy a').href='https://ig.me/m/thepilatessocialhtx'
+ }
+ if(e.window==='ended')$('#details details:nth-of-type(4) p').textContent='This event has ended.'
+ else if(!e.dm)$('#details details:nth-of-type(4) p').textContent='Check the ticket page for availability.'
  if(!position)document.title=names[0]+' | The Pilates Social HTX'
  caption()
- if(eventName!=='Galentine and Mimosas'){
-  for(const el of document.querySelectorAll('#cover h1,#upcoming .subhead'))eventMark(el)
+ if(!candlelight){
+  for(const el of document.querySelectorAll('#cover h1,#upcoming .subhead')){el.classList.remove('customName','eventMark');eventMark(el)}
   $('#together .copy').textContent='Meet the girls on the mats beside you. Stay for a photo together.'
  }
  $('#upcoming .eyebrow').textContent=line
@@ -265,7 +287,7 @@ function configure(e){
   $('#sharing input').value=location.origin+'/tickets'
   $('#details details:nth-of-type(4) p').textContent='Choose a class on the tickets page to check availability.'
  }
- $('#sharing p').textContent='Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Follow The Pilates Social HTX for tickets.')
+ $('#sharing p').textContent=e.dm?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to bring your mat and join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Follow The Pilates Social HTX for tickets.')
  $('.card b').textContent=eventName
  $('.card b').style.whiteSpace='normal'
  $('.card b').style.fontSize=Math.min(8,170/eventName.length)+'cqw'
@@ -273,4 +295,6 @@ function configure(e){
  $('.mail').setAttribute('aria-label','Open your '+eventName+' invitation')
  $('#love').setAttribute('aria-label',eventName+' invitation')
 }
-fetch('/api/event',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(e=>{if(e)configure(e)}).catch(()=>{})
+const refreshSocial=()=>fetch('/api/event',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(e=>{if(e)configure(e)}).catch(()=>{})
+refreshSocial()
+addEventListener('pageshow',e=>{if(e.persisted)refreshSocial()})

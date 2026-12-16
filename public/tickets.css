@@ -224,7 +224,6 @@ footer{display:flex;justify-content:center;padding:0 0 calc(8px + env(safe-area-
  @keyframes twinkle{0%,100%{opacity:0;scale:.1;rotate:0deg}48%{opacity:1;scale:1.12;rotate:65deg}}
  @keyframes flash{0%,100%{opacity:0;scale:.1;rotate:0deg}50%{opacity:1;scale:1.2;rotate:90deg}}
  @keyframes stamp{0%{opacity:0;transform:translateY(-14px) scale(1.6) rotate(12deg)}38%{opacity:1;transform:scale(.92) rotate(-6deg)}62%{transform:scale(1.04) rotate(-3deg)}100%{transform:none}}
- @view-transition{navigation:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .price,.counter{position:relative}
@@ -252,4 +251,31 @@ footer{display:flex;justify-content:center;padding:0 0 calc(8px + env(safe-area-
 @media(prefers-reduced-motion:no-preference){
  #screen[open]{animation:filmReveal .55s var(--ease) both}
  @keyframes filmReveal{from{opacity:0;transform:translateY(16px) scale(.96)}}
+}
+
+/* Candlelight edition */
+body.byNight{background:#111015;color:#fff5ea}
+.byNight:before{background:radial-gradient(ellipse at 30% 80%,#572e21,transparent 68%)}
+.byNight .poster{background:linear-gradient(#080911b0,transparent 60%,#0e0906df),url(/candlelight.webp) 100% center/cover;color:#fff5ea;justify-content:flex-start;gap:28px}
+.byNight .poster .ps{filter:brightness(0) invert(1)}
+.byNight .poster h1{font-size:20cqw;color:inherit}
+.byNight h1 em{color:#ffdad0;font-size:.72em;margin-top:.28em}
+.byNight .where{margin-top:auto}
+.byNight header .brand small{color:inherit}
+.byNight .stub{color:#401e24}
+.byNight #release .primary{background:#451d28}
+.byNight #release .label{letter-spacing:.18em}
+.byNight .sheets{opacity:.28}
+.byNight #release .mark{display:none}
+.byNight #release h2{color:#511628}
+.byNight #profile{display:block;font-size:13px;margin:12px auto;text-decoration:underline;min-height:28px}
+.byNight #friend{margin-top:0}
+.byNight :is(#peek,#sound){color:#ffe3df}
+@media(max-width:780px){
+ .byNight .poster{background:linear-gradient(90deg,#090911f7,transparent 94%),url(/candlelight.webp) right 62%/cover;justify-content:center;gap:12px;min-height:clamp(168px,26svh,260px)}
+ .byNight .poster h1{font-size:13cqw}
+ .byNight .poster .ps{display:none}
+ .byNight .poster .where{margin:0;max-width:75%}
+ .byNight #release h2{margin:10px auto;font-size:36px;max-width:100%}
+ .byNight #release .primary{margin-top:18px}
 }

@@ -806,7 +806,6 @@ header.dark .access{background:var(--blush);color:var(--ink)}
 }
 header nav a.access{text-decoration:none;display:inline-flex;align-items:center}
 @media(max-width:740px){header nav a.access{height:38px}}
-@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 
 .ownerAccess,.studioAccess{display:inline-flex;align-items:center;justify-content:center;gap:7px}
 #drawer .ownerAccess{min-height:44px;padding:0 17px;border:1px solid #661a3433;border-radius:30px;font:500 14px Text;margin:8px 0 0}

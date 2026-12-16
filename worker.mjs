@@ -112,8 +112,13 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    }
    const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
    if(result.ok&&['/','/vendors'].includes(canonical)){
-    const html=decorate(await result.text(),canonical,cfg.prelaunch)
+    const html=decorate(await result.text(),canonical,cfg.prelaunch,canonical==='/'?await publicEvent(store,cfg,now):null)
     return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
+   }
+   if(result.ok&&file==='/links/index.html'){
+    const event=await publicEvent(store,cfg,now)
+    const html=await result.text()
+    return new Response(event.candlelight?html.replace('Mat Pilates tickets','Candlelight with a View · Jan 22 · Tickets'):html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
    }
    if(cfg.live)return result
    const response=new Response(result.body,result)
