@@ -177,16 +177,63 @@ function overview(){
  $('testSquare').hidden=data.mode!=='sandbox'||data.demo===true
  $('result').textContent=data.demo?'Preview only. No connection to Square.':'Settings show what’s saved. They do not verify payment or email delivery.'
 }
+let searching=false
+async function findGuests(cursor){
+ if(searching)return
+ searching=true
+ const box=$('matches'),message=$('guestStatus')
+ if(!cursor)box.replaceChildren()
+ message.textContent='Checking Square…'
+ try{
+  const result=await api('/square-guests',{action:'find',cursor})
+  $('moreGuests')?.remove()
+  for(const sale of result.matches){
+   const card=node('form','','record')
+   const input=node('input','')
+   input.placeholder='Name for check-in'
+   input.setAttribute('aria-label',input.placeholder)
+   input.autocomplete='off';input.required=true;input.maxLength=100;input.value=sale.name
+   const label=sale.qty===1?'1 guest':sale.qty+' guests'
+   const submit=node('button',sale.review?'Hold for review':'Add '+label,'primary')
+   const when=new Date(sale.date).toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'America/Chicago'})
+   card.append(node('strong',sale.item),node('small',[when,sale.receipt?'#'+sale.receipt:'',cash(sale.total),label].filter(Boolean).join(' · ')))
+   if(sale.review)card.append(node('small','Partial refund. Seats stay reserved and check-in is blocked.'))
+   const controls=node('div','','guestActions')
+   const error=node('small','')
+   error.setAttribute('role','alert')
+   controls.append(input,submit);card.append(controls,error);box.append(card)
+   card.onsubmit=async ev=>{
+    ev.preventDefault()
+    if(submit.disabled||!input.value.trim())return
+    submit.disabled=true
+    try{
+     const {review}=await api('/square-guests',{action:'add',payment:sale.payment,qty:sale.qty,total:sale.total,review:sale.review,name:input.value.trim()})
+     card.remove()
+     message.textContent=review?'Seats held for review.':label+' added to check-in. Availability updated.'
+     $('kind').value='';$('query').value=''
+     await Promise.all([load(),loadOrders()])
+    }catch(e){error.textContent=e.message;submit.disabled=false}
+   }
+  }
+  message.textContent=box.children.length?'Add only January 22 purchases from the old link. No charge or email.':'No new Candlelight matches on this page. Compare with the original Square guest list.'
+  if(result.cursor){
+   const more=button('See older sales',()=>findGuests(result.cursor))
+   more.id='moreGuests';box.append(more)
+  }
+ }catch(e){message.textContent=e.message}finally{searching=false}
+}
+$('findGuests').onclick=()=>findGuests()
+
 let cachedOrders=[]
 function renderOrders(){
  const list=$('orders'),q=$('query').value.trim().toLowerCase()
  list.replaceChildren()
  for(const o of cachedOrders){
-  if(($('kind').value&&o.status!==$('kind').value)||!(o.title+' '+o.ref.slice(-6)).toLowerCase().includes(q))continue
+  if(($('kind').value&&o.status!==$('kind').value)||!([o.title,o.ref.slice(-6),o.name,o.receipt].join(' ')).toLowerCase().includes(q.replace(/^#/,'')))continue
   const stamp=new Date(o.expires).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})
-  const detail=[o.ref.slice(-6),o.day,o.time,o.quantity+(o.quantity===1?' seat':' seats'),cash(o.total),o.status==='held'?'Until '+stamp+' CT':''].filter(Boolean).join(' · ')
+  const detail=[o.external?'Square '+(o.receipt?'#'+o.receipt:''):o.ref.slice(-6),o.day,o.time,o.quantity+(o.quantity===1?' seat':' seats'),cash(o.total),o.status==='held'?'Until '+stamp+' CT':''].filter(Boolean).join(' · ')
   const action=o.linked?button('Check Square',()=>loadOrders(o.ref)):node('span','')
-  record(list,o.status,o.title,detail,action)
+  record(list,o.status,o.external?o.name:o.title,detail,action)
  }
  if(!list.children.length)list.append(node('p',cachedOrders.length?'No matching orders.':'No orders yet.','note'))
 }
@@ -196,7 +243,9 @@ async function loadOrders(ref){
 
  try{
   if(ref){await api('/orders',{ref});await load()}
-  const {orders,mode}=await api('/orders')
+  const {orders,mode,canImport}=await api('/orders')
+  $('findGuests').disabled=!canImport
+  if(!canImport)$('guestStatus').textContent='Connect Square to add earlier bookings.'
   $('orderTitle').textContent=mode==='sandbox'?'Sandbox orders':'Square orders'
   cachedOrders=orders;renderOrders()
  }catch(err){$('orders').textContent=err.message}
