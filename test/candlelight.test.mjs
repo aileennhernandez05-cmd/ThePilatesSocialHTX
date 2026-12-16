@@ -7,10 +7,10 @@ import {readFileSync} from 'node:fs'
 const store={get:async()=>null},cfg={prelaunch:true}
 const start=Date.parse('2027-01-23T01:00:00Z')
 const home=readFileSync('public/index.html','utf8')
-test('January leads the calendar, with DM enquiries and no online ticket terms',async()=>{
+test('January leads the calendar, with direct ticket links and no online ticket terms',async()=>{
  const e=await publicEvent(store,cfg,start-1)
  assert.equal(e.mode,'closed')
- assert.equal(e.dm,true)
+ assert.ok(!e.dm)
  assert.equal(e.start,'19:00')
  assert.equal(e.date,'2027-01-22')
  for(const key of ['price','fee','address','sessions','capacity'])assert.ok(!(key in e))
@@ -18,11 +18,12 @@ test('January leads the calendar, with DM enquiries and no online ticket terms',
  assert.equal(admin.events[1].id,'galentine')
  assert.equal(admin.events[1].state,'draft')
  assert.equal(admin.open,false)
- assert.match(decorate(home,'/',true,e),/ig.me\/m\/thepilatessocialhtx/)
+ assert.match(decorate(home,'/',true,e),/class="heroAction" href="\/tickets"/)
+ for(const content of [decorate(home,'/',true,e),guide('/events',e),pageMarkdown('/',e,true),readFileSync('public/app.js','utf8'),readFileSync('public/tickets.js','utf8')])assert.doesNotMatch(content,/ig\.me\/m|DM us for a ticket|DM ticket info/i)
  assert.match(guide('/events',e),/2027-01-22T19:00:00-06:00/)
- assert.match(pageMarkdown('/',e,true),/DM us for a ticket/)
+ assert.match(pageMarkdown('/',e,true),/View tickets.*pilatessocialhtx\.com\/tickets/)
 })
-test('Houston start time retires DM ticket CTA and preserves owner calendar overrides',async()=>{
+test('Houston start time retires Candlelight and preserves owner calendar overrides',async()=>{
  const e=await publicEvent(store,cfg,start)
  assert.equal(e.window,'ended')
  assert.ok(!e.dm)

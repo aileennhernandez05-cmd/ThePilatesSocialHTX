@@ -5,7 +5,6 @@ let candlelight=document.body.classList.contains('night')
 function theme(){
  const show=candlelight&&slide===0&&(position===0||position===3)
  document.body.classList.toggle('night',show)
- if(show)$('#nightCopy span').textContent=position===3?'Drake × Rihanna · Bring your own mat':'Drake × Rihanna all night'
  $('#nightCopy').inert=!show
  document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
 }
@@ -73,7 +72,7 @@ let inView=true
 function schedule(){
  clearTimeout(timer)
  if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
- timer=setTimeout(()=>step(1),slide===0?3500:teaser()?2650:2050)
+ timer=setTimeout(()=>step(1),slide===0?3100:teaser()?2300:1800)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -95,7 +94,7 @@ const words=[...document.querySelectorAll('.motionWord')]
 const captions=['','Reformer Pilates','Mat Pilates','After class']
 let lastHome=0
 function caption(){
- kicker.textContent=teaser()?'February · Coming soon':slide?captions[slide]+' · Houston':eventWhen+' · Mat Pilates · Houston'
+ kicker.textContent=teaser()?'February · Coming soon':slide?captions[slide]:eventWhen+' · Mat Pilates · Houston'
 }
 eventMark(headline,candlelight?'Galentine and Mimosas':eventName)
 function render(index,dir=1){
@@ -117,7 +116,7 @@ function render(index,dir=1){
  if(!position){
   lastHome=index
   caption()
-  if(changed&&motion.matches)kicker.animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:510,easing:easeOut})
+  if(changed&&motion.matches)kicker.animate([{opacity:0,translate:'0 5px'},{opacity:1,translate:'0 0'}],{duration:320,easing:easeOut})
  }
  exiting=false
  schedule()
@@ -271,17 +270,10 @@ function configure(e){
 
  names[0]='Houston Mat Pilates Pop-Ups'
  const line=candlelight?'January 22 · 7 PM · Forme HTX':eventWhen+' · Houston'
- if(candlelight&&!e.dm){
-  $('#nightCopy a').textContent=e.mode==='live'&&e.window==='open'?'Get tickets · $'+((e.price+e.fee)/100).toFixed(2):'View tickets'
-  $('#nightCopy a').href='/tickets'
- }
- if(e.dm){
-  $('#sharing input').value=location.origin+'/tickets'
-  $('#nightCopy a').textContent='DM us for a ticket'
-  $('#nightCopy a').href='https://ig.me/m/thepilatessocialhtx'
- }
+ $('#sharing input').value=location.origin+'/tickets'
+ if(candlelight)nightCTA.textContent=e.mode==='live'&&e.window==='open'?'Get tickets · $'+((e.price+e.fee)/100).toFixed(2):'View tickets'
  if(e.window==='ended')$('#details details:nth-of-type(4) p').textContent='This event has ended.'
- else if(!e.dm)$('#details details:nth-of-type(4) p').textContent='Check the ticket page for availability.'
+
  if(!position)document.title=names[0]+' | The Pilates Social HTX'
  caption()
  if(!candlelight){
@@ -294,10 +286,9 @@ function configure(e){
  $('#format p').textContent=eventName+' is a mat class.'
  $('#format+details p').textContent=line+' · '+(e.venue||'Venue to come')
  if(e.mode==='live'&&e.window==='open'){
-  $('#sharing input').value=location.origin+'/tickets'
   $('#details details:nth-of-type(4) p').textContent='Choose a class on the tickets page to check availability.'
  }
- $('#sharing p').textContent=e.dm?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to bring your mat and join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Follow The Pilates Social HTX for tickets.')
+ $('#sharing p').textContent=candlelight?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to bring your mat and join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
  $('.card b').textContent=eventName
  $('.card b').style.whiteSpace='normal'
  $('.card b').style.fontSize=Math.min(8,170/eventName.length)+'cqw'
