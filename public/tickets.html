@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=paychoice1">
-<script type="module" src="/tickets.js?v=paychoice1"></script>
+<link rel="stylesheet" href="/tickets.css?v=space1">
+<script type="module" src="/tickets.js?v=space1"></script>
 </head>
 <body class="byNight">
 <header>
@@ -56,17 +56,20 @@
    <p class="note" id="notice"></p>
   </section>
   <section id="details" hidden>
-   <div class="heading"><h2>Your details</h2><span class="mode"></span></div>
+   <div class="heading"><h2 id="stepTitle" tabindex="-1">Your details</h2><span class="mode"></span></div>
    <button class="selection" id="edit"><span id="summary"></span><u>Edit</u></button>
    <form id="guest" autocomplete="on">
+    <div id="contact">
     <div class="names"><label>First name<input name="firstName" autocomplete="given-name" required maxlength="49" pattern=".*\S.*"></label>
     <label>Last name<input name="lastName" autocomplete="family-name" required maxlength="49" pattern=".*\S.*"></label>
     </div><label>Email<input name="email" autocomplete="email" type="email" required maxlength="150"></label>
     <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
-    <details open><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
-    <label class="accept"><input type="checkbox" name="consent" required> I agree to the terms.</label>
+    <div class="terms"><label class="accept"><input type="checkbox" name="consent" required aria-label="I agree to the participation and sales terms"> I agree to the</label> <button type="button" id="readTerms" aria-haspopup="dialog">terms</button></div>
+    <button class="primary" id="next" type="submit">Continue to payment</button>
+    </div>
+    <div id="payment" hidden>
     <div id="cardBox" hidden>
-     <div class="payHeading"><strong>Payment</strong><span>Secured by Square</span></div>
+     <div class="payHeading"><span>Secured by Square</span></div>
      <div id="methods" role="group" aria-label="How would you like to pay?" hidden>
       <button type="button" data-method="card" aria-pressed="true">Card</button>
       <button type="button" data-method="applePay" aria-pressed="false" hidden>Apple Pay</button>
@@ -76,6 +79,7 @@
     </div>
     <button class="primary" id="done" type="submit">Continue</button>
     <p class="note" id="privacy"></p>
+    </div>
    </form>
   </section>
   <section id="receipt" class="center" hidden>
@@ -98,5 +102,10 @@
 </div>
 </div>
 </main>
+<dialog id="termsDialog" aria-labelledby="termsTitle">
+ <h2 id="termsTitle">Participation &amp; sales terms</h2>
+ <p id="waiver"></p>
+ <button id="dismissTerms" type="button" class="primary">Close</button>
+</dialog>
 <div id="copied" hidden role="status">Link copied</div>
 </body></html>
