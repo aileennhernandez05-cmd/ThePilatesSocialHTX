@@ -1,5 +1,5 @@
 import {cue,enter,updatePaper,stamp,clearStamp} from './ticket-motion.js'
-import {buildOrder,remaining,reserve} from './ticketing.js'
+import {buildOrder,reserve} from './ticketing.js?v=live1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -27,7 +27,17 @@ function error(message,retry){
  $('retry').onclick=retry||null
 }
 function label(title,when,place){
- if(title==='Galentine and Mimosas'){
+ const night=!!event?.candlelight
+ document.body.classList.toggle('byNight',night)
+ $('format').textContent=night?'Candlelit mat Pilates':'Mat Pilates'
+ $('glass').hidden=title!=='Galentine and Mimosas'
+ if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
+ if(night){
+  $('title').className=''
+  $('title').innerHTML='Candlelight <em>with a View</em>'
+  $('foilTime').textContent='Night Social'
+  when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})+' · '+time(event.start||'19:00')
+ }else if(title==='Galentine and Mimosas'){
   $('title').className=''
   $('title').innerHTML='Galentine <em>&amp; Mimosas</em>'
  }else{
@@ -35,7 +45,7 @@ function label(title,when,place){
   $('title').textContent=title
  }
  document.title=title+' · Tickets | The Pilates Social HTX'
- $('where').textContent=when+' · '+(place||'Houston, TX')
+ $('where').textContent=night?when+'\n'+place+' · Houston, TX':when+' · '+(place||'Houston, TX')
 }
 const selected=()=>slots.findIndex(s=>s.input.checked)
 function update(sound){
@@ -53,7 +63,7 @@ function update(sound){
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
  $('continue').textContent=qty?'Continue':'Sold out'
- updatePaper(selected(),slot?.name,qty,prior)
+ updatePaper(selected(),event.candlelight?'Night Social':slot?.name,qty,prior)
  if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
 $('minus').onclick=()=>{qty--;update('remove')}
@@ -73,6 +83,12 @@ async function load(keepReceipt=false){
   const when=event.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):event.when
   label(event.title,when,event.venue)
   if(event.mode==='closed'||query.get('view')==='release'||event.window!=='open'){
+   const link=document.querySelector('#release .primary')
+   link.href=event.dm?'https://ig.me/m/thepilatessocialhtx':'https://www.instagram.com/thepilatessocialhtx/'
+   link.textContent=event.dm?'DM us for a ticket':'Follow on Instagram'
+   if($('profile'))$('profile').hidden=!event.dm
+   $('releaseTitle').textContent=event.dm?'Friday night Pilates':'Tickets coming soon'
+   $('releaseMessage').textContent=event.dm?'Drake × Rihanna all night. Bring your own mat. Message us with how many spots you’d like.':'Follow us on Instagram for ticket updates.'
    if(event.window==='ended'){
     $('releaseTitle').textContent='Sales have closed'
     $('releaseMessage').textContent='Follow us for the next Houston pop-up.'
@@ -80,12 +96,12 @@ async function load(keepReceipt=false){
    page('release')
    return
   }
-  const available=await remaining(event)
+  const available=event.sessions.map(s=>s.maxOrder)
   if(current!==serial)return
   const live=event.mode==='live'
   document.querySelectorAll('.mode').forEach(b=>b.textContent=live?'Houston':'Sandbox')
   $('notice').textContent=live?'Your total includes all fees.':'Test payments only.'
-  $('privacy').textContent=live?'You’ll finish on Square. Your address and tickets arrive by email.':'Use test details only. Square will open in sandbox mode.'
+  $('privacy').textContent=live?'You’ll finish on Square. Your tickets and the venue address arrive by email.':'Use test details only. Square will open in sandbox mode.'
   $('waiver').textContent=event.waiver
   $('times').replaceChildren()
   slots=event.sessions.map((s,i)=>{
@@ -93,7 +109,7 @@ async function load(keepReceipt=false){
    input.type='radio';input.name='class';input.value=i+1
    input.disabled=!available[i];input.onchange=()=>update('time')
    const name=time(s.at)
-   hint.textContent=available[i]?s.duration+' min':'Sold out'
+   hint.textContent=available[i]?event.candlelight?'Candlelit mat Pilates':(s.duration?s.duration+' min':'CT'):'Sold out'
    el.append(input,name,hint)
    $('times').append(el)
    return {input,name,available:available[i]}
@@ -103,7 +119,7 @@ async function load(keepReceipt=false){
   clearStamp()
   page('choose')
   update()
-  if(!qty)error('Check again for released seats.',load)
+  if(!qty)error('This class is full. Check again for released tickets.',load)
  }catch{if(current===serial){page('load');$('load').hidden=true;error('We couldn’t load class availability.',load)}}
 }
 $('continue').onclick=()=>{
@@ -160,7 +176,11 @@ form.onsubmit=async e=>{
   if(answer.url){location.assign(answer.url);return}
   throw Error('Could not open checkout.')
  }catch(err){
-  if(err.status===409){await load();error(err.message)}
+  if(err.status===422){
+   key=crypto.randomUUID()
+   error(err.message)
+   form.elements.email.focus()
+  }else if(err.status===409){await load();error(err.message)}
   else error(err.message||'Please try again.')
  }finally{
   busy=false
@@ -180,7 +200,7 @@ async function status(){
  try{
   const answer=await get('/api/status?ref='+encodeURIComponent(ref))
   const live=answer.mode==='live'
-  if(answer.title)label(answer.title,answer.date,answer.venue)
+  if(answer.title){event=answer;label(answer.title,answer.date,answer.venue)}
   if(answer.status==='pending'&&++attempts<20){
    receiptTimer=setTimeout(status,2000);return
   }
@@ -204,9 +224,9 @@ async function status(){
 }
 async function share(){
  cue('check')
- const url=event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
+ const url=event?.dm||event?.mode==='live'?location.origin+'/tickets':'https://www.instagram.com/thepilatessocialhtx/',title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:`Join me for ${title} in Houston? Follow The Pilates Social for ticket updates.`,url})
+  if(navigator.share)await navigator.share({title,text:event?.dm?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)

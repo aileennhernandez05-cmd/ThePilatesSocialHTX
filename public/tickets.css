@@ -224,7 +224,6 @@ footer{display:flex;justify-content:center;padding:0 0 calc(8px + env(safe-area-
  @keyframes twinkle{0%,100%{opacity:0;scale:.1;rotate:0deg}48%{opacity:1;scale:1.12;rotate:65deg}}
  @keyframes flash{0%,100%{opacity:0;scale:.1;rotate:0deg}50%{opacity:1;scale:1.2;rotate:90deg}}
  @keyframes stamp{0%{opacity:0;transform:translateY(-14px) scale(1.6) rotate(12deg)}38%{opacity:1;transform:scale(.92) rotate(-6deg)}62%{transform:scale(1.04) rotate(-3deg)}100%{transform:none}}
- @view-transition{navigation:auto}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .price,.counter{position:relative}
@@ -252,4 +251,44 @@ footer{display:flex;justify-content:center;padding:0 0 calc(8px + env(safe-area-
 @media(prefers-reduced-motion:no-preference){
  #screen[open]{animation:filmReveal .55s var(--ease) both}
  @keyframes filmReveal{from{opacity:0;transform:translateY(16px) scale(.96)}}
+}
+
+/* Candlelight edition */
+.matNote{font-size:14px;margin-bottom:12px;color:var(--text)}
+.byNight .matNote,body:not(.byNight) .facts{display:none}
+.byNight #release .mark{display:none}
+.byNight #profile{display:block;font-size:13px;margin:12px auto;text-decoration:underline;min-height:28px}
+.byNight #friend{margin-top:0}
+.byNight .poster .sky{background:url(/forme-night.jpg) center 45%/cover}
+.byNight .where{white-space:pre-line}
+.byNight .poster .label{letter-spacing:.11em}
+@media(prefers-reduced-motion:no-preference){
+ .byNight .sky{animation:focusSky 2.4s var(--ease) both}
+ @keyframes focusSky{from{transform:scale(1.055)}}
+}
+.byNight .poster{background:#1a1016;color:#fff8f4;isolation:isolate}
+.byNight .poster .sky{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:55% 50%;z-index:-2}
+.byNight .poster .shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#3a0f2259 0%,#2a0c1a1f 35%,#2a0c1a80 70%,#3d1027d9 100%),radial-gradient(ellipse at 50% 110%,#f6b9cc40,transparent 60%)}
+.byNight .poster:after{z-index:0;opacity:.18}
+.byNight .poster>*:not(.sky):not(.shade){position:relative;z-index:1}
+.byNight .poster .ps{filter:brightness(0) invert(1);opacity:.92}
+.byNight .poster .label{color:#ffe6ea;text-shadow:0 1px 8px #0008}
+.byNight .poster h1{color:#fff9f6;text-shadow:0 2px 18px #0009;font-size:15cqw;line-height:.9}
+.byNight .poster h1 em{color:#ffd3de;text-shadow:0 2px 14px #0009}
+.byNight .poster .where{color:#fff3f0;text-shadow:0 1px 10px #000a;line-height:1.5}
+.facts{list-style:none;margin:16px 0 0;padding:12px 14px;border-radius:14px;background:linear-gradient(180deg,#fff,#fdeef1);border:1px solid #f4d3db;box-shadow:0 6px 18px #7a1d3610,inset 0 1px 0 #fff;display:grid;gap:6px}
+.facts li{font-size:13.5px;color:#6b2a40;display:flex;align-items:center;gap:9px}
+.facts li:before{content:'';width:5px;height:5px;border-radius:50%;background:#d8638a;box-shadow:0 0 0 3px #f8d6df;flex:none}
+@media(max-width:780px){
+ .byNight .poster{min-height:300px;justify-content:flex-end;align-items:flex-start;padding:22px 20px 22px 22px;gap:8px}
+ .byNight .poster>.ps{position:relative;width:40px;display:block;align-self:flex-start;margin:0 0 6px}
+ .byNight .poster .title{width:100%}
+ .byNight .poster h1{font-size:min(52px,17cqw);margin-top:8px}
+ .byNight .poster h1 em{font-size:.62em;margin-left:.55em}
+ .byNight .poster .where{max-width:100%;font-size:13px}
+ .byNight .poster .sky{object-position:50% 42%}
+}
+@media(min-width:781px){
+ .byNight .poster{justify-content:space-between}
+ .byNight .poster h1{font-size:17cqw}
 }

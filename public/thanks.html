@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css">
-<script type="module" src="/tickets.js"></script>
+<link rel="stylesheet" href="/tickets.css?v=forme2">
+<script type="module" src="/tickets.js?v=forme3"></script>
 </head>
 <body>
 <header>
@@ -25,23 +25,25 @@
 <div class="sheets" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="ticket">
  <section class="poster">
+  <div class="sky" aria-hidden="true"></div><div class="shade" aria-hidden="true"></div>
   <img class="ps" src="/ps.svg" alt="">
   <div class="title">
-   <p class="label">Mat Pilates <i>·</i> <span id="foilTime">Social</span></p>
-   <h1 id="title">Galentine <em>&amp; Mimosas</em></h1>
+   <p class="label"><span id="format">Mat Pilates</span> <i>·</i> <span id="foilTime">Social</span></p>
+   <h1 id="title">The Pilates Social</h1>
   </div>
-  <button class="glass" id="glass" type="button" aria-label="Clink the glasses">
+  <button hidden class="glass" id="glass" type="button" aria-label="Clink the glasses">
    <span class="pour" aria-hidden="true">
-    <img src="/toast.webp" fetchpriority="high" width="1254" height="1254" alt="" class="toast" draggable="false">
+    <img data-src="/toast.webp" width="1254" height="1254" alt="" class="toast" draggable="false">
     <i class="gleam rim"></i><i class="gleam coupe"></i>
    </span>
   </button>
-  <p class="where" id="where">February · Houston, TX</p>
+  <p class="where" id="where">Houston, TX</p>
  </section>
  <div class="stub">
   <section id="load" role="status">Finding your event…</section>
   <section id="choose" hidden>
-   <div class="heading"><h2>Your tickets</h2><span class="mode">Preview</span></div>
+   <p class="matNote">Bring your own mat.</p>
+   <div class="heading"><h2>Your tickets</h2><span class="mode"></span></div>
    <fieldset><legend>Class time <small>Houston time</small></legend>
     <div id="times"></div>
    </fieldset>
@@ -53,7 +55,7 @@
    <p class="note" id="notice"></p>
   </section>
   <section id="details" hidden>
-   <div class="heading"><h2>Your details</h2><span class="mode">Preview</span></div>
+   <div class="heading"><h2>Your details</h2><span class="mode"></span></div>
    <button class="selection" id="edit"><span id="summary"></span><u>Edit</u></button>
    <form id="guest" autocomplete="on">
     <label>Full name<input name="name" autocomplete="name" required maxlength="100"></label>

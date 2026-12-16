@@ -28,6 +28,7 @@ function setup(){
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
   if(url.endsWith('/online-checkout/payment-links')){
+   if(controls.rejectLink)return controls.rejectLink()
    const id=data.idempotency_key
    links.set(id,data)
    return Response.json({payment_link:{id:'link'+id,order_id:'ord'+id,url:'https://sandbox.square.link/u/'+id}})
@@ -277,4 +278,103 @@ test('prelaunch isolates credentials, owner actions and closed sales even with l
  for(const path of ['checkout','vendor-booking','vendors','vendor-apply','resend-email','admin/vendor-link','admin/orders','admin/verify-square']){
   assert.equal((await call('/api/'+path,'POST',auth)).status,410,path)
  }
+})
+
+test('Candlelight one and two ticket checkout, signed settlement, email and QR admission',async()=>{
+ const {get,book,order,request,advance,mail,webhook,links,env}=setup()
+ env.ASSETS={fetch:async()=>new Response(readFileSync("public/forme-night.jpg"),{headers:{"content-type":"image/jpeg"}})}
+ advance(Date.parse('2027-01-01T15:00Z')-Date.parse('2027-02-03T16:00Z'))
+ const event=(await get('admin')).events[0]
+ event.sessions[0].capacity=8
+ Object.assign(event,{address:'PRIVATE FIXTURE',opens:'2026-12-16T00:00',closes:'2027-01-22T19:00',accepted:true})
+ await get('admin/event',{revision:0,event})
+ const listing=await get('ticket-event')
+ assert.deepEqual(listing.sessions,[{at:'19:00',duration:null,maxOrder:4}])
+ assert.equal(listing.waiverVersion,'2027-01-22-v1')
+ assert.doesNotMatch(JSON.stringify(listing),/PRIVATE FIXTURE|capacity/)
+ const input=await order()
+ for(const change of [{consent:false},{waiverVersion:'old'},{qty:5,total:20750},{total:4000}])
+  assert.equal((await request('checkout',{...input,...change})).ok,false)
+ assert.equal(links.size,0)
+ for(const qty of [1,2]){
+  const {payment,status,payload}=await book(1,qty)
+  assert.equal(payload.order.line_items[0].base_price_money.amount,4150)
+  assert.equal(payload.order.line_items[0].quantity,String(qty))
+  assert.match(payload.checkout_options.redirect_url,/^https:\/\/staging\.invalid\/thanks\.html\?ref=/)
+  assert.doesNotMatch(JSON.stringify(payload),/PRIVATE FIXTURE/)
+  assert.equal((await status()).status,'pending')
+  assert.equal((await webhook(payment)).status,200)
+  const paid=await status()
+  assert.equal(paid.ids.length,qty)
+  assert.equal(paid.candlelight,true)
+  assert.doesNotMatch(JSON.stringify(paid),/PRIVATE FIXTURE/)
+  const email=mail.at(-1)
+  assert.equal(email.attachments.length,qty+1)
+  assert.equal(email.attachments.at(-1).content_id,'skyline')
+  assert.match(email.html,/cid:skyline/)
+  assert.equal(email.html.match(/Show this QR at check-in/g).length,qty)
+  assert.doesNotMatch(email.html,/Wallet|Preview|Sample Guest/)
+  assert.match(email.html,/Bring your own mat/)
+  assert.match(email.html,/PRIVATE FIXTURE/)
+  assert.match(email.html,/7:00 PM CT/)
+  assert.ok(email.html.includes(qty===1?'$41.50':'$83.00'))
+  const pin='617283'
+  const roster=(await get('checkin',{pin})).guests
+  assert.doesNotMatch(JSON.stringify(roster),/PRIVATE FIXTURE/)
+  for(const [i,id] of paid.ids.entries()){
+   const att=email.attachments[i]
+   assert.equal('data:image/png;base64,'+att.content,paid.qrs[i])
+   assert.ok(email.html.includes('cid:'+att.content_id))
+   const code=roster.find(x=>x.id===id).code
+   assert.equal((await get('checkin',{pin,id:code})).result,'ok')
+  }
+ }
+ advance(Date.parse('2027-01-23T01:00Z')-Date.parse('2027-01-01T15:00Z'))
+ assert.equal((await get('event')).window,'ended')
+ assert.equal((await request('checkout',input)).status,410)
+})
+test('live mode needs explicit sales activation and keeps vendor endpoints closed',async()=>{
+ const site='https://pilatessocialhtx.com'
+ const {env}=setup()
+ const cfg={DB:env.DB,PSHTX_CONTEXT:'live',PSHTX_ORIGIN:site,SQUARE_ENV:'production',OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,CHECKIN_PIN:env.SANDBOX_CHECKIN_PIN,SQUARE_ACCESS_TOKEN:'fixture',SQUARE_LOCATION_ID:'fixture',SQUARE_WEBHOOK_URL:site+'/api/webhook',SQUARE_WEBHOOK_SIGNATURE_KEY:'fixture',RESEND_API_KEY:'fixture',EMAIL_FROM:'test@pilatessocialhtx.com',EMAIL_REPLY_TO:'test@example.com'}
+ const call=(p,data)=>handle(new Request(site+'/api/'+p,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined}),{},cfg,null,()=>{throw Error('Unexpected provider request')})
+ assert.equal(configuration(cfg,site).enable,false)
+ assert.equal(configuration(cfg,site).ready,true)
+ assert.equal((await (await call('event')).json()).mode,'closed')
+ cfg.PSHTX_LIVE_SALES='enabled'
+ assert.equal(configuration(cfg,site).enable,true)
+ for(const key of ['EMAIL_REPLY_TO','EMAIL_FROM','SQUARE_WEBHOOK_SIGNATURE_KEY','SQUARE_ACCESS_TOKEN','RESEND_API_KEY','CHECKIN_PIN'])assert.equal(configuration({...cfg,[key]:''},site).ready,false)
+ for(const path of ['vendor-booking','vendors','vendor-apply','admin/vendor-link'])assert.equal((await call(path,{})).status,410)
+ assert.equal((await call('checkout',{type:'vendor'})).status,410)
+ assert.deepEqual(await (await call('sold')).json(),{soldOut:null})
+ assert.equal((await (await call('event')).json()).mode,'closed')
+})
+
+test('Square invalid email frees the last seat immediately and allows a corrected order',async()=>{
+ const {get,open,order,request,controls,links}=setup()
+ await open()
+ const input=await order()
+ controls.rejectLink=()=>Response.json({errors:[{code:'INVALID_EMAIL_ADDRESS',detail:'private diagnostic'}]},{status:400})
+ const res=await request('checkout',input)
+ assert.equal(res.status,422)
+ assert.match((await res.json()).error,/Check the address/)
+ assert.equal(links.size,0)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,1)
+ delete controls.rejectLink
+ assert.equal((await request('checkout',input)).status,409)
+ assert.equal((await request('checkout',{...input,key:crypto.randomUUID(),email:'corrected@example.org'})).status,200)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,0)
+})
+
+test('Uncertain Square error preserves the hold and the original retry key',async()=>{
+ const {get,open,order,request,controls,links}=setup()
+ await open()
+ const input=await order()
+ controls.rejectLink=()=>Response.json({errors:[{code:'INVALID_EMAIL_ADDRESS'}]},{status:503})
+ assert.equal((await request('checkout',input)).status,502)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,0)
+ delete controls.rejectLink
+ assert.equal((await request('checkout',{...input,key:crypto.randomUUID()})).status,409)
+ assert.equal((await request('checkout',input)).status,200)
+ assert.equal(links.size,1)
 })

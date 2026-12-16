@@ -1,8 +1,8 @@
 /* The host selects a checkout mode. No URL, query or local setting can enable payments. */
 export function buildOrder(event,cls,qty,consent,key,guest){
- if(!event||!Number.isInteger(cls)||!event.sessions[cls-1]||!Number.isInteger(qty)||qty<1||qty>event.limit||!consent||!event.waiverVersion)throw Error('Review your class, quantity and waiver.')
+ if(!event||!Number.isInteger(cls)||!event.sessions[cls-1]||!Number.isInteger(qty)||qty<1||qty>event.limit||qty>event.sessions[cls-1].maxOrder||!consent||!event.waiverVersion)throw Error('Review your class, quantity and waiver.')
  const payload={type:'ticket',cls,qty,eventId:event.id,revision:event.revision,key,waiverVersion:event.waiverVersion,consent:true,total:(event.price+event.fee)*qty}
- if(!['sandbox','live'].includes(event.mode)||!event.date||!event.opens||!event.closes||!event.sessions.every(s=>Number.isInteger(s.capacity)))throw Error('Ticket sales are closed.')
+ if(!['sandbox','live'].includes(event.mode)||!event.date||!event.opens||!event.closes||!event.sessions.every(s=>Number.isInteger(s.maxOrder)&&s.maxOrder>=0&&s.maxOrder<=event.limit))throw Error('Ticket sales are closed.')
  return {...payload,name:guest.name.trim(),email:guest.email.trim(),phone:guest.phone.trim()}
 }
 async function request(path,payload,send=fetch){
@@ -17,12 +17,4 @@ export async function reserve(event,payload,send){
  const link=new URL(result.url)
  if(link.origin!==(event.mode==='live'?'https://square.link':'https://sandbox.square.link')||link.username||link.password||!link.pathname.startsWith('/u/'))throw Error('Unexpected checkout destination.')
  return {url:link.href}
-}
-export async function remaining(event,send){
- const sold=await request('/api/sold',null,send)
- return event.sessions.map((s,i)=>{
-  const n=sold[i+1]
-  if(!Number.isSafeInteger(n)||n<0)throw Error('Availability unavailable.')
-  return Math.max(0,(s.capacity??event.limit)-n)
- })
 }
