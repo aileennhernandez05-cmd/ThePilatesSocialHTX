@@ -5,6 +5,13 @@ const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
 const query=new URLSearchParams(location.search)
+// One random visit per page load, never persisted in cookies or browser storage.
+const visit=navigator.globalPrivacyControl||navigator.doNotTrack==='1'?null:crypto.randomUUID()
+function measure(step){
+ if(!visit||!event?.id||ref)return
+ fetch('/api/visit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({visit,step,eventId:event.id})}).catch(()=>{})
+}
 const ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
 const form=$('guest')
 let event,slots=[],qty=1,key,busy=false,serial=0,orderKey,receiptTimer
@@ -78,6 +85,7 @@ async function load(keepReceipt=false){
   const next=await get('/api/ticket-event')
   if(current!==serial)return
   event=next
+  measure("view")
   const when=event.date?new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):event.when
   label(event.title,when,event.venue)
   if(event.mode==='closed'||query.get('view')==='release'||event.window!=='open'){
@@ -121,6 +129,7 @@ $('continue').onclick=async()=>{
  busy=true
  $('continue').disabled=$('minus').disabled=$('plus').disabled=true
  $('times').inert=true
+ measure("start")
  try{await tear()}finally{
   busy=false
   $('times').inert=false
@@ -192,6 +201,8 @@ form.onsubmit=async e=>{
   if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
   orderKey=signature
   const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
+  measure("submit")
+  if(visit)data.visit=visit
   const source=event.square?await tokenize(event,data):null
   const answer=await reserve(event,data)
   if(answer.receipt){
