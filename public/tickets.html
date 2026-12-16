@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101015">
+<meta name="theme-color" content="#fbe4e6">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Tickets | The Pilates Social HTX</title>
@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=live1">
-<script type="module" src="/tickets.js?v=live1"></script>
+<link rel="stylesheet" href="/tickets.css?v=forme2">
+<script type="module" src="/tickets.js?v=forme2"></script>
 </head>
 <body class="byNight">
 <header>
@@ -25,9 +25,10 @@
 <div class="sheets" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="ticket">
  <section class="poster">
+  <div class="sky" aria-hidden="true"></div><div class="shade" aria-hidden="true"></div>
   <img class="ps" src="/ps.svg" alt="">
   <div class="title">
-   <p class="label">Mat Pilates <i>·</i> <span id="foilTime">Social</span></p>
+   <p class="label"><span id="format">Candlelit mat Pilates</span> <i>·</i> <span id="foilTime">Night Social</span></p>
    <h1 id="title">Candlelight <em>with a View</em></h1>
   </div>
   <button hidden class="glass" id="glass" type="button" aria-label="Clink the glasses">
@@ -36,16 +37,17 @@
     <i class="gleam rim"></i><i class="gleam coupe"></i>
    </span>
   </button>
-  <p class="where" id="where">Fri, Jan 22 · 7 PM · Forme HTX</p>
+  <p class="where" id="where">Friday, January 22 · 7:00 PM<br>Forme HTX · Houston, TX</p>
  </section>
  <div class="stub">
   <section id="load" role="status">Finding your event…</section>
   <section id="choose" hidden>
    <p class="matNote">Bring your own mat.</p>
-   <div class="heading"><h2>Your tickets</h2><span class="mode">Preview</span></div>
+   <div class="heading"><h2>Your tickets</h2><span class="mode"></span></div>
    <fieldset><legend>Class time <small>Houston time</small></legend>
     <div id="times"></div>
    </fieldset>
+   <ul class="facts"><li>Drake × Rihanna all night</li><li>Bring your own mat</li><li>Spots are limited</li></ul>
    <div class="quantity"><div>Tickets<small id="unit"></small></div>
     <div class="counter"><button id="minus" aria-label="Remove a ticket">−</button><output id="quantity" aria-live="polite">1</output><button id="plus" aria-label="Add a ticket">+</button></div>
    </div>
@@ -54,13 +56,13 @@
    <p class="note" id="notice"></p>
   </section>
   <section id="details" hidden>
-   <div class="heading"><h2>Your details</h2><span class="mode">Preview</span></div>
+   <div class="heading"><h2>Your details</h2><span class="mode"></span></div>
    <button class="selection" id="edit"><span id="summary"></span><u>Edit</u></button>
    <form id="guest" autocomplete="on">
     <label>Full name<input name="name" autocomplete="name" required maxlength="100"></label>
     <label>Email<input name="email" autocomplete="email" type="email" required maxlength="150"></label>
     <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
-    <details><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
+    <details open><summary>Participation &amp; sales terms</summary><p id="waiver"></p></details>
     <label class="accept"><input type="checkbox" name="consent" required> I agree to the participation and sales terms.</label>
     <button class="primary" id="done" type="submit">Continue</button>
     <p class="note" id="privacy"></p>
