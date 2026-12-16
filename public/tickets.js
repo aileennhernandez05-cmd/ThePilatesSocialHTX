@@ -1,4 +1,4 @@
-import {tear,mount,tokenize} from './checkout.js?v=names1'
+import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=calm3'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
 import {buildOrder,reserve} from './ticketing.js?v=tear1'
 const $=id=>document.getElementById(id)
@@ -13,7 +13,7 @@ function measure(step){
  fetch('/api/visit',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
   body:JSON.stringify({visit,step,eventId:event.id})}).catch(()=>{})
 }
-const ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
+let ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
 const form=$('guest')
 let event,slots=[],qty=1,key,busy=false,serial=0,orderKey,receiptTimer
 let previous=0
@@ -65,15 +65,15 @@ function update(animateTotals){
  $('minus').disabled=qty<=1
  $('plus').disabled=qty>=max
  $('quantity').textContent=qty
- $('unit').textContent=cash(event.price)+' each'
+ $('unit').textContent=cash(event.price)+' + '+cash(event.fee)+' fee each'
  $('subtotalLabel').textContent='Mat Pilates × '+qty
  $('subtotal').textContent=cash(qty*event.price)
  $('fee').textContent=cash(qty*event.fee)
  $('total').textContent=cash(qty*(event.price+event.fee))
  $('continue').disabled=!qty
- $('continue').textContent=qty?'Get tickets':'Sold out'
+ $('continue').textContent=qty?'Get tickets · '+$('total').textContent:'Sold out'
  updatePaper(selected(),slot?.name,qty,prior)
- if(slot)$('summary').textContent=slot.name+' · '+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
+ if(slot)$('summary').textContent=(event.sessions.length>1?slot.name+' · ':'')+qty+(qty===1?' ticket':' tickets')+' · '+$('total').textContent
 }
 $('minus').onclick=()=>{qty--;update(true)}
 $('plus').onclick=()=>{qty++;update(true)}
@@ -106,11 +106,12 @@ async function load(keepReceipt=false){
    page('release')
    return
   }
+  $('choose').querySelector('fieldset').hidden=event.candlelight&&event.sessions.length===1
   const available=event.sessions.map(s=>s.maxOrder)
   if(current!==serial)return
   const live=event.mode==='live'
-  document.querySelectorAll('.mode').forEach(b=>b.textContent=preview?'Preview':live?'Houston':'Sandbox')
-  $('notice').textContent=preview?'Try the ticket tear. No seats will be held.':live?'Your total includes all fees.':'Test payments only.'
+  document.querySelectorAll('.mode').forEach(b=>b.textContent=preview||live?'':'Sandbox')
+  $('notice').textContent=preview||live?'Bring a mat if you have one. We have a few to borrow.':'Test payments only.'
   $('privacy').textContent=live?'You’ll finish on Square. Your tickets and the venue address arrive by email.':'Use test details only. Square will open in sandbox mode.'
   $('waiver').textContent=event.waiver
   $('times').replaceChildren()
@@ -149,11 +150,11 @@ $('continue').onclick=async()=>{
  $('done').textContent=event.mode==='live'?'Continue to Square':'Continue to Square Sandbox'
  form.elements.consent.checked=false
  $('cardBox').hidden=!event.square
- $('details').querySelector('h2').textContent=event.square?'Your checkout':'Your details'
+ $('details').querySelector('h2').textContent=event.square?'Checkout':'Your details'
  const poster=document.querySelector('.poster'),height=poster.offsetHeight
  page('details')
  if(event.square&&matchMedia('(max-width:780px) and (prefers-reduced-motion:no-preference)').matches){
-  poster.animate([{height:height+'px'},{height:poster.offsetHeight+'px'}],{duration:450,easing:'cubic-bezier(.19,.78,.2,1)'})
+  poster.animate([{height:height+'px'},{height:poster.offsetHeight+'px'}],{duration:760,easing:'cubic-bezier(.19,.78,.2,1)'})
  }
  if(event.square){
   $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
@@ -163,20 +164,30 @@ $('continue').onclick=async()=>{
     const input=form.elements[name]
     input.value=value;input.readOnly=true
    }
-   form.elements.consent.parentElement.lastChild.textContent=' Try accepting the terms (preview only)'
+   $('cardBox').classList.add('sample')
    document.querySelector('.payHeading span').textContent='Sample card'
-   $('squareCard').innerHTML='<div style="border:1px solid #e0c8cd;background:#fff;border-radius:12px;padding:16px;font-size:15px;color:#592435;display:flex;justify-content:space-between"><span>••••  ••••  ••••  4242</span><span>Demo</span></div>'
-   $('privacy').textContent='No charge, email or reservation.'
+   $('squareCard').innerHTML='<div style="border:1px solid #e0c8cd;background:#fff;border-radius:12px;padding:16px;font-size:15px;color:#592435;display:flex;justify-content:space-between"><span>••••  ••••  ••••  4242</span><span>12 / 30</span></div>'
+   $('privacy').textContent=''
    $('done').textContent='Preview payment · '+$('total').textContent
    $('done').disabled=false
   }else await prepareCard()
  }
 }
+let disposeWallets,wallet
 async function prepareCard(){
  $('done').disabled=true
  $('done').textContent='Preparing secure payment…'
  try{
+  const activeKey=key
   await mount(event)
+  if(!key||activeKey!==key)return
+  const root=document.createElement('div')
+  $('wallets').replaceChildren(root)
+  attachWallets(event,(event.price+event.fee)*qty,root,method=>{
+   if(busy||!key||!root.isConnected||!form.reportValidity())return
+   wallet=method
+   try{form.requestSubmit()}finally{wallet=null}
+  }).then(dispose=>{if(root.isConnected)disposeWallets=dispose;else dispose?.()})
   $('message').parentElement.hidden=true
   $('done').textContent=(event.mode==='live'?'Pay ':'Test payment · ')+$('total').textContent
   $('done').disabled=false
@@ -185,6 +196,7 @@ async function prepareCard(){
 function edit(){
  if(busy)return
  key=null
+ disposeWallets?.();disposeWallets=null;$('wallets').replaceChildren()
  page('choose')
 }
 $('edit').onclick=edit
@@ -209,6 +221,7 @@ form.onsubmit=async e=>{
  e.preventDefault()
  if(busy||!key||!qty||$('done').disabled||$('details').hidden)return
  busy=true
+ wake()
  $('done').setAttribute('aria-busy','true')
  $('message').parentElement.hidden=true
  $('done').disabled=$('edit').disabled=true
@@ -219,14 +232,14 @@ form.onsubmit=async e=>{
    $('done').textContent='Previewing confirmation…'
    await new Promise(resolve=>setTimeout(resolve,680))
    key=null
-   $('receiptMode').textContent='Preview · Not valid for entry'
-   showReceipt('You’re on the list','Sample confirmation · '+$('total').textContent,'No payment or booking was made. Real tickets arrive by email.','Replay preview',()=>location.reload())
-   stamp('Avery')
+   $('receiptMode').textContent='Sample pass'
+   showReceipt('You’re on the list',''+$('total').textContent,'No booking was made.','Replay preview',()=>location.reload())
+   chime();stamp('Avery')
    for(let i=1;i<=qty;i++){
     const figure=document.createElement('figure')
     const img=new Image(),caption=document.createElement('figcaption')
     img.src='/ps.svg';img.alt='Sample pass';img.style.width='72px'
-    caption.textContent='DEMO · '+i+' OF '+qty+' · NO ENTRY'
+    caption.textContent='SAMPLE '+i+' OF '+qty+' · NO ENTRY'
     figure.append(img,caption);$('qrList').append(figure)
    }
    return
@@ -239,7 +252,7 @@ form.onsubmit=async e=>{
   const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
   measure("submit")
   if(visit)data.visit=visit
-  const source=event.square?await tokenize(event,data,values):null
+  const source=wallet?await walletToken(wallet):event.square?await tokenize(event,data,values):null
   const answer=await reserve(event,data)
   if(answer.receipt){
    const receipt=answer.receipt
@@ -253,7 +266,12 @@ form.onsubmit=async e=>{
     throw Object.assign(Error(failure.error),{status:res.status})
    }
    key=null
-   location.replace(url)
+   // Keep the original user-activated audio context through the receipt.
+   ref=receipt
+   try{history.replaceState(null,'',url)}catch{location.replace(url);return}
+   $('share').hidden=true
+   form.reset()
+   status()
    return
   }
   if(answer.url){location.assign(answer.url);return}
@@ -294,7 +312,7 @@ async function status(){
   const help=live?(answer.emailed?'Your confirmation is on its way.':'For help, contact thepilatessocialhtx@gmail.com.'):'Test only. No event entry.'
   showReceipt(text[answer.status],paid?'Show one code per person.':check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
   if(paid){
-   stamp(answer.name)
+   chime();stamp(answer.name)
    for(const [index,id] of answer.ids.entries()){
     const pass=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption')
     img.src=answer.qrs[index];img.alt='Admission code '+(index+1)
