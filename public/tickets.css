@@ -322,3 +322,13 @@ main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
  #details .selection u{font-size:13px}
  .byNight .stub:has(#details:not([hidden])){padding-top:16px}
 }
+
+/* Only show a choice when the device has another usable method. */
+#methods{display:flex;align-items:stretch;padding:4px;border-radius:26px;background:#f6e8e9;margin:0 0 16px}
+#methods button{-webkit-tap-highlight-color:transparent;flex:1;font:500 clamp(12px,3.25vw,14px)/1 Text,sans-serif;white-space:nowrap;border-radius:22px;color:#754455;transition:background .22s,box-shadow .22s}
+#methods button[aria-pressed=true]{color:var(--ink);background:white;box-shadow:0 2px 7px #52072113}
+#cardBox:has(#methods:not([hidden])) .payHeading{align-items:center;flex-wrap:wrap;gap:2px 8px}
+#cardBox:has(#methods:not([hidden])) .payHeading strong{font:500 14px Text,sans-serif}
+#cardBox:has(#methods:not([hidden])) .payHeading span{font-size:11px}
+#wallets [data-wallet]{width:100%}
+@media(prefers-reduced-motion:reduce){#methods button{transition:none}}
