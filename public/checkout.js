@@ -54,11 +54,9 @@ export async function mount(event){
  return field
 }
 
-export async function tokenize(event,data){
+export async function tokenize(event,data,values){
  const field=await mount(event)
- const [givenName,...surname]=data.name.split(/\s+/)
- const billingContact={givenName,email:data.email,phone:data.phone}
- if(surname.length)billingContact.familyName=surname.join(' ')
+ const billingContact={givenName:values.firstName.trim(),familyName:values.lastName.trim(),email:data.email,phone:data.phone}
  const result=await field.tokenize({amount:(data.total/100).toFixed(2),currencyCode:'USD',intent:'CHARGE',
   customerInitiated:true,sellerKeyedIn:false,billingContact})
  if(result.status!=='OK'||!result.token)throw Error('Check your card details or try another card.')

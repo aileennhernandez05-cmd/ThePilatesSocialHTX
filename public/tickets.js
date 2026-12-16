@@ -1,4 +1,4 @@
-import {tear,mount,tokenize} from './checkout.js?v=tear1'
+import {tear,mount,tokenize} from './checkout.js?v=names1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
 import {buildOrder,reserve} from './ticketing.js?v=tear1'
 const $=id=>document.getElementById(id)
@@ -159,7 +159,7 @@ $('continue').onclick=async()=>{
   $('privacy').textContent=event.mode==='live'?'Your tickets and the address will arrive by email.':'Square Sandbox · Test cards only'
   $('guest').querySelector('details').open=false
   if(preview){
-   for(const [name,value] of Object.entries({name:'Avery Rose',email:'avery@example.com',phone:'713-555-0100'})){
+   for(const [name,value] of Object.entries({firstName:'Avery',lastName:'Rose',email:'avery@example.com',phone:'713-555-0100'})){
     const input=form.elements[name]
     input.value=value;input.readOnly=true
    }
@@ -232,13 +232,14 @@ form.onsubmit=async e=>{
    return
   }
   const values=Object.fromEntries(new FormData(form))
+  values.name=values.firstName.trim()+' '+values.lastName.trim()
   const signature=JSON.stringify([values.name,values.email,values.phone])
   if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
   orderKey=signature
   const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
   measure("submit")
   if(visit)data.visit=visit
-  const source=event.square?await tokenize(event,data):null
+  const source=event.square?await tokenize(event,data,values):null
   const answer=await reserve(event,data)
   if(answer.receipt){
    const receipt=answer.receipt

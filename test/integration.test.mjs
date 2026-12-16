@@ -458,7 +458,9 @@ test('Studio PIN needs a trusted device, revokes sessions and expires',async()=>
  const page=await screen()
  assert.equal(page.status,401)
  assert.equal(page.headers.has('www-authenticate'),false)
- assert.match(await page.text(),/Studio sign in/)
+ const html=await page.text()
+ assert.match(html,/Choose your PIN/)
+ assert.doesNotMatch(html,/type="checkbox"/)
  const send=(data,cookie='')=>request('admin/session',data,{cookie,origin:site,'X-Studio':'1'})
  const pin={action:'pin',pin:'0000'}
  assert.equal((await send(pin)).status,401)
@@ -486,4 +488,28 @@ test('Studio PIN needs a trusted device, revokes sessions and expires',async()=>
  const token=again.headers.getSetCookie()[0].split(';')[0]
  await send({action:'forget'},token)
  assert.equal((await send(pin,token)).status,401)
+})
+
+test('Studio enrollment verifies a single-use code bound to the PIN and browser',async()=>{
+ const {request,env,mail,advance}=setup()
+ const send=(action,cookie='',code='',pin='0123')=>request('admin/session',{action,pin,code,to:'other@example.com'},{cookie,origin:env.SANDBOX_URL,'X-Studio':'1'})
+ const start=async()=>{
+  const res=await send('email')
+  assert.equal(res.status,200)
+  assert.deepEqual(mail.at(-1).to,[env.SANDBOX_INBOX])
+  return [res.headers.get('set-cookie').split(';')[0],mail.at(-1).text.match(/[0-9]{6}/)[0]]
+ }
+ const [cookie,code]=await start()
+ assert.equal((await send('email')).status,429)
+ assert.equal((await send('verify','',code)).status,401)
+ assert.equal((await send('verify',cookie,code,'1222')).status,401)
+ const login=await send('verify',cookie,code)
+ assert.equal(login.status,200)
+ const device=login.headers.getSetCookie().find(x=>x.startsWith('__Host-studioDevice=')).split(';')[0]
+ assert.equal((await send('pin',device)).status,200)
+ assert.equal((await send('verify',cookie,code)).status,401)
+ advance(61000)
+ const [next,otp]=await start()
+ advance(301000)
+ assert.equal((await send('verify',next,otp)).status,401)
 })
