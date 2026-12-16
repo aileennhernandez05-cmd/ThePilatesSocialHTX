@@ -176,7 +176,11 @@ form.onsubmit=async e=>{
   if(answer.url){location.assign(answer.url);return}
   throw Error('Could not open checkout.')
  }catch(err){
-  if(err.status===409){await load();error(err.message)}
+  if(err.status===422){
+   key=crypto.randomUUID()
+   error(err.message)
+   form.elements.email.focus()
+  }else if(err.status===409){await load();error(err.message)}
   else error(err.message||'Please try again.')
  }finally{
   busy=false

@@ -28,6 +28,7 @@ function setup(){
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
   if(url.endsWith('/online-checkout/payment-links')){
+   if(controls.rejectLink)return controls.rejectLink()
    const id=data.idempotency_key
    links.set(id,data)
    return Response.json({payment_link:{id:'link'+id,order_id:'ord'+id,url:'https://sandbox.square.link/u/'+id}})
@@ -347,4 +348,33 @@ test('live mode needs explicit sales activation and keeps vendor endpoints close
  assert.equal((await call('checkout',{type:'vendor'})).status,410)
  assert.deepEqual(await (await call('sold')).json(),{soldOut:null})
  assert.equal((await (await call('event')).json()).mode,'closed')
+})
+
+test('Square invalid email frees the last seat immediately and allows a corrected order',async()=>{
+ const {get,open,order,request,controls,links}=setup()
+ await open()
+ const input=await order()
+ controls.rejectLink=()=>Response.json({errors:[{code:'INVALID_EMAIL_ADDRESS',detail:'private diagnostic'}]},{status:400})
+ const res=await request('checkout',input)
+ assert.equal(res.status,422)
+ assert.match((await res.json()).error,/Check the address/)
+ assert.equal(links.size,0)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,1)
+ delete controls.rejectLink
+ assert.equal((await request('checkout',input)).status,409)
+ assert.equal((await request('checkout',{...input,key:crypto.randomUUID(),email:'corrected@example.org'})).status,200)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,0)
+})
+
+test('Uncertain Square error preserves the hold and the original retry key',async()=>{
+ const {get,open,order,request,controls,links}=setup()
+ await open()
+ const input=await order()
+ controls.rejectLink=()=>Response.json({errors:[{code:'INVALID_EMAIL_ADDRESS'}]},{status:503})
+ assert.equal((await request('checkout',input)).status,502)
+ assert.equal((await get('ticket-event')).sessions[0].maxOrder,0)
+ delete controls.rejectLink
+ assert.equal((await request('checkout',{...input,key:crypto.randomUUID()})).status,409)
+ assert.equal((await request('checkout',input)).status,200)
+ assert.equal(links.size,1)
 })
