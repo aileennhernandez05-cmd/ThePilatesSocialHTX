@@ -378,3 +378,77 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal((await request('checkout',input)).status,200)
  assert.equal(links.size,1)
 })
+
+import {generateKeyPairSync,sign,createHash} from 'node:crypto'
+const pair=generateKeyPairSync('rsa',{modulusLength:2048})
+const claim='https://pilatessocialhtx.com/verified_phone'
+function phoneFixture(){
+ const {env,request}=setup(),origin=env.SANDBOX_URL
+ Object.assign(env,{SANDBOX_STUDIO_AUTH_MODE:'phone',SANDBOX_STUDIO_AUTH0_DOMAIN:'unit.us.auth0.com',
+  SANDBOX_STUDIO_AUTH0_CLIENT_ID:'app',SANDBOX_STUDIO_AUTH0_CLIENT_SECRET:'test'.repeat(10),
+  SANDBOX_STUDIO_AILEEN_PHONE:'+12025550111',SANDBOX_STUDIO_JASON_PHONE:'+12025550112'})
+ let now=Date.now(),params,calls=0,claims={},tamper=false
+ const encode=x=>Buffer.from(JSON.stringify(x)).toString('base64url')
+ const issuer='https://unit.us.auth0.com/'
+ const transport=async(url,init)=>{
+  if(url===issuer+'.well-known/jwks.json')return Response.json({keys:[{kid:'one',...pair.publicKey.export({format:'jwk'})}]})
+  calls++
+  assert.equal(url,issuer+'oauth/token')
+  assert.equal(init.body.get('redirect_uri'),origin+'/auth/callback')
+  assert.equal(createHash('sha256').update(init.body.get('code_verifier')).digest('base64url'),params.get('code_challenge'))
+  const input=encode({kid:'one',alg:'RS256'})+'.'+encode({iss:issuer,aud:'app',sub:'sms|fixture',nonce:params.get('nonce'),
+   exp:now/1000+90,iat:now/1000,[claim]:env.SANDBOX_STUDIO_AILEEN_PHONE,...claims})
+  return Response.json({id_token:input+'.'+sign('sha256',Buffer.from(input+(tamper?'x':'')),pair.privateKey).toString('base64url')})
+ }
+ const visit=(path,cookie='',method='GET',from=origin)=>handle(new Request(origin+path,{method,headers:{cookie,origin:from}}),{},env,null,transport,()=>now)
+ const login=async(overrides={},invalid=false,badState=false)=>{
+  claims=overrides;tamper=invalid
+  const r=await visit('/auth/start')
+  params=new URL(r.headers.get('location')).searchParams
+  assert.equal(params.get('connection'),'sms')
+  assert.equal(params.get('prompt'),'login')
+  assert.equal(params.get('code_challenge_method'),'S256')
+  const res=await visit('/auth/callback?code=ok&state='+(badState?'wrong':params.get('state')),r.headers.get('set-cookie').split(';')[0])
+  return res.headers.getSetCookie().find(v=>v.startsWith('__Host-studio='))
+ }
+ return {env,request,login,visit,count:()=>calls,expire:()=>now+=28800001}
+}
+test('Studio phone sign-in isolates sessions, revokes old sessions and protects logout',async()=>{
+ const f=phoneFixture()
+ assert.equal((await f.request('admin')).status,401)
+ assert.match(await (await f.visit('/admin')).text(),/Sign in by text/)
+ const a=await f.login(),j=await f.login({[claim]:f.env.SANDBOX_STUDIO_JASON_PHONE})
+ for(const c of [a,j]){
+  assert.match(c,/Secure; HttpOnly; SameSite=Lax/)
+  assert.equal((await f.visit('/api/admin',c)).status,200)
+  assert.match(await (await f.visit('/admin',c)).text(),/Sign out/)
+ }
+ await f.login()
+ assert.equal((await f.visit('/api/admin',a)).status,401)
+ assert.equal((await f.visit('/auth/logout',j,'POST','https://other.invalid')).status,403)
+ assert.equal((await f.visit('/auth/logout',j,'POST')).status,303)
+ assert.equal((await f.visit('/api/admin',j)).status,401)
+ const fresh=await f.login()
+ f.expire()
+ assert.equal((await f.visit('/api/admin',fresh)).status,401)
+})
+test('Studio rejects forged, stale, unverified and unlisted identities',async()=>{
+ const f=phoneFixture()
+ assert.equal(await f.login({},false,true),undefined)
+ assert.equal(f.count(),0)
+ assert.equal(await f.login({},true),undefined)
+ for(const bad of [{[claim]:undefined},{[claim]:'+12025550113'},{sub:'google|fixture'},{nonce:'bad'},{exp:1},{iss:'foreign'},{aud:'another'}])
+  assert.equal(await f.login(bad),undefined)
+})
+test('Studio rollout supports owner fallback only in dual mode and fails closed in phone mode',async()=>{
+ const f=phoneFixture()
+ f.env.SANDBOX_STUDIO_AUTH_MODE='dual'
+ assert.equal((await f.request('admin')).status,200)
+ assert.equal((await f.visit('/admin?password=1')).status,401)
+ const c=await f.login()
+ f.env.SANDBOX_STUDIO_AILEEN_PHONE='+12025550114'
+ assert.equal((await f.visit('/api/admin',c)).status,401)
+ delete f.env.SANDBOX_STUDIO_AUTH0_CLIENT_SECRET
+ f.env.SANDBOX_STUDIO_AUTH_MODE='phone'
+ assert.equal((await f.request('admin')).status,503)
+})

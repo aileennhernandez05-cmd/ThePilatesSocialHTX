@@ -1,3 +1,4 @@
+import {studioAuth} from './lib/phone.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
 import adminHTML from './lib/admin.mjs'
@@ -50,7 +51,10 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const vendorsClosed=cfg.live||cfg.prelaunch
   if(vendorsClosed&&post&&['/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/admin/vendor-link'].includes(p))return json({error:'Vendor bookings are closed.'},410)
   if(cfg.prelaunch&&post&&['/api/checkout','/api/vendor-booking','/api/vendor-apply','/api/vendors','/api/resend-email'].includes(p))return json({error:'Sales and vendor sign-ups are closed for now.'},410)
-  if((!cfg.live&&!cfg.prelaunch)||p==='/admin'||p.startsWith('/api/admin')){
+  const guarded=(!cfg.live&&!cfg.prelaunch)||p==='/admin'||p.startsWith('/api/admin')
+  const phone=(guarded||p.startsWith('/auth/'))&&await studioAuth(req,env,cfg,store,transport,now,()=>limit(store,ip,'phone',12,now))
+  if(phone instanceof Response)return phone
+  if(guarded&&!phone){
    requireOK(cfg.owner?.length>=20,403,'Owner sign-in has not been configured.')
    if(!same(req.headers.get('authorization'),'Basic '+Buffer.from('owner:'+cfg.owner).toString('base64'))){
     await limit(store,ip,'auth',14,now)
@@ -59,7 +63,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   }
   if(p==='/api/ideas'||p==='/api/admin/ideas'||p.startsWith('/api/admin/ideas/'))return await ideaApi(req,env,p)
   if(p==='/admin'||p.startsWith('/api/admin')){
-   if(p==='/admin'&&get)return new Response(adminHTML,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex'}})
+   if(p==='/admin'&&get)return new Response(phone?adminHTML.replace('</main>','<form action="/auth/logout" method="post"><button class="quiet">Sign out</button></form></main>'):adminHTML,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex'}})
    if(get&&p==='/api/admin'){
     const list=await store.list({prefix:'app:'})
     const vendors=await Promise.all(list.blobs.map(v=>store.get(v.key)))
