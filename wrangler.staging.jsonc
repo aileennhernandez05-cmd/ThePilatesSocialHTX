@@ -24,6 +24,7 @@
   "vars": {
     "PSHTX_CONTEXT": "sandbox",
     "SANDBOX_ID": "aileen-stage",
+    "SANDBOX_SQUARE_EMBEDDED": "enabled",
     "SANDBOX_URL": "<PSHTX_WORKER_URL>"
   },
   "d1_databases": [

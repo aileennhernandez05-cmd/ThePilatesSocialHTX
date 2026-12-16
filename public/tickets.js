@@ -93,7 +93,7 @@ async function load(keepReceipt=false){
   label(event.title,when,event.venue)
   if(event.mode==='closed'||query.get('view')==='release'||event.window!=='open'){
    $('releaseTitle').textContent='Tickets coming soon'
-   $('releaseMessage').textContent=event.candlelight?'Drake × Rihanna all night. Bring your own mat.':'Check back here for ticket availability.'
+   $('releaseMessage').textContent=event.candlelight?'Drake × Rihanna all night. Bring your own mat if you have one. If not, we have a few you can borrow.':'Check back here for ticket availability.'
    if(event.window==='ended'){
     $('releaseTitle').textContent='Sales have closed'
     $('releaseMessage').textContent='Follow us for the next Houston pop-up.'
@@ -275,7 +275,7 @@ async function status(){
 async function share(){
  const url=location.origin+'/tickets',title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat.`,url})
+  if(navigator.share)await navigator.share({title,text:event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)

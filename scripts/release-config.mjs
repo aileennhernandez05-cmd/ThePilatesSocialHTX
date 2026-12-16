@@ -18,8 +18,15 @@ const worker=new URL(url).hostname.split('.')[0]
 const db=cfg.d1_databases[0]
 if(!production)cfg.name=db.database_name=worker
 assert(cfg.name===worker&&db.database_name===worker&&db.binding==='DB')
-assert(cfg.vars.PSHTX_CONTEXT===(production?'prelaunch':'sandbox')&&cfg.assets.run_worker_first)
+assert(cfg.assets.run_worker_first&&cfg.preview_urls===false)
+if(production){
+ assert.equal(cfg.workers_dev,false)
+ assert.deepEqual(cfg.vars,{PSHTX_CONTEXT:'live',SQUARE_ENV:'production',SQUARE_EMBEDDED:'enabled',PSHTX_ORIGIN:'https://pilatessocialhtx.com'})
+}else{
+ assert.equal(cfg.vars.PSHTX_CONTEXT,'sandbox')
+ assert.ok(!('PSHTX_LIVE_SALES' in cfg.vars))
+ cfg.vars.SANDBOX_URL=url
+}
 assert.deepEqual(cfg.triggers.crons,production?[]:['*/5 * * * *'])
-cfg.vars[production?'PRELAUNCH_URL':'SANDBOX_URL']=url
 db.database_id=id
 writeFileSync(output,JSON.stringify(cfg,null,2)+'\n',{mode:0o600,flag:'wx'})

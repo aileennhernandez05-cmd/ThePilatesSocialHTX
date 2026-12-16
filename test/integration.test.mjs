@@ -27,6 +27,12 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/orders')&&controls.squareCard){
+   controls.created=data.order
+   const item=data.order.line_items[0]
+   return Response.json({order:{...data.order,id:'order-'+data.order.reference_id,total_money:{amount:item.base_price_money.amount*Number(item.quantity),currency:'USD'}}})
+  }
+  if(url.endsWith('/payments')&&controls.squareCard)return controls.squareCard(data)
   if(url.endsWith('/online-checkout/payment-links')){
    if(controls.rejectLink)return controls.rejectLink()
    const id=data.idempotency_key
@@ -314,7 +320,7 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
   assert.match(email.html,/cid:skyline/)
   assert.equal(email.html.match(/Show this QR at check-in/g).length,qty)
   assert.doesNotMatch(email.html,/Wallet|Preview|Sample Guest/)
-  assert.match(email.html,/Bring your own mat/)
+  assert.match(email.html,/Bring your own mat if you have one. If not, we have a few you can borrow/)
   assert.match(email.html,/PRIVATE FIXTURE/)
   assert.match(email.html,/7:00 PM CT/)
   assert.ok(email.html.includes(qty===1?'$41.50':'$83.00'))
@@ -377,4 +383,107 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal((await request('checkout',{...input,key:crypto.randomUUID()})).status,409)
  assert.equal((await request('checkout',input)).status,200)
  assert.equal(links.size,1)
+})
+
+async function embeddedFixture(){
+ const f=setup()
+ f.env.SANDBOX_SQUARE_EMBEDDED='enabled'
+ f.env.SANDBOX_SQUARE_APPLICATION_ID='sandbox-fixture'
+ await f.open()
+ const sent=[]
+ f.controls.squareCard=data=>{
+  sent.push(data)
+  const {location_id,amount_money,order_id}=data
+  f.controls.payment={location_id,amount_money,order_id,id:'payment-1',status:'COMPLETED',source_type:'CARD'}
+  return Response.json({payment:f.controls.payment})
+ }
+ const submit=(receipt,origin=f.env.SANDBOX_URL,source='cnon:fixture')=>f.request('pay',{source,receipt},{Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin})
+ return {...f,sent,submit}
+}
+test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
+ const f=await embeddedFixture()
+ const e=await f.get('ticket-event')
+ assert.deepEqual(e.square,{appId:'sandbox-fixture',locationId:'venue'})
+ const input={...await f.order(2,2),embedded:true}
+ assert.equal((await f.request('checkout',{...input,total:1})).status,409)
+ assert.equal((await f.request('checkout',{...input,consent:false})).status,400)
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.links.size,0)
+ assert.equal((await f.submit(receipt,'https://external.invalid')).status,403)
+ assert.equal((await f.submit(receipt.split('.')[0]+'.'+'b'.repeat(40))).status,403)
+ assert.equal((await f.submit(receipt,undefined,'EXTERNAL')).status,400)
+ assert.equal(f.sent.length,0)
+ await Promise.all([f.submit(receipt),f.submit(receipt)])
+ assert.equal(f.sent.length,1)
+ assert.equal(f.sent[0].amount_money.amount,8300)
+ assert.equal(f.sent[0].source_id,'cnon:fixture')
+ assert.equal(f.sent[0].idempotency_key,receipt.split('.')[0])
+ assert.equal((await f.get('status?ref='+receipt)).ids.length,2)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.mail.length,1)
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent.length,1)
+})
+test('Embedded checkout releases the hold after a definite decline and refuses expired attempts',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ const {receipt}=await f.get('checkout',input)
+ f.controls.squareCard=()=>Response.json({errors:[{code:'CARD_DECLINED'}]},{status:400})
+ assert.equal((await f.submit(receipt)).status,402)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ const again=await f.get('checkout',{...input,key:crypto.randomUUID()})
+ f.advance(1800001)
+ assert.equal((await f.submit(again.receipt)).status,409)
+ assert.equal(f.mail.length,0)
+})
+test('Embedded payment cannot bypass closed sales or retry an ambiguous charge',async()=>{
+ const f=await embeddedFixture()
+ const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+ f.env.MAINTENANCE='1'
+ assert.equal((await f.submit(receipt)).status,410)
+ delete f.env.MAINTENANCE
+ let calls=0
+ f.controls.squareCard=()=>{calls++;throw Error('Lost response')}
+ assert.equal((await f.submit(receipt)).status,503)
+ await f.submit(receipt)
+ assert.equal(calls,1)
+ assert.equal((await f.get('status?ref='+receipt)).status,'pending')
+ assert.equal(f.mail.length,0)
+})
+
+test('Studio PIN needs a trusted device, revokes sessions and expires',async()=>{
+ const {request,env,advance}=setup()
+ const site=env.SANDBOX_URL, password=env.SANDBOX_OWNER_PASSWORD
+ const screen=()=>handle(new Request(site+'/admin'),{},env)
+ const page=await screen()
+ assert.equal(page.status,401)
+ assert.equal(page.headers.has('www-authenticate'),false)
+ assert.match(await page.text(),/Studio sign in/)
+ const send=(data,cookie='')=>request('admin/session',data,{cookie,origin:site,'X-Studio':'1'})
+ const pin={action:'pin',pin:'0000'}
+ assert.equal((await send(pin)).status,401)
+ assert.equal((await send({...pin,action:'password',password:'wrong'})).status,401)
+ const login=await send({...pin,action:'password',password})
+ assert.equal(login.status,200)
+ const [device,session]=login.headers.getSetCookie().map(line=>{
+  assert.match(line,/Secure; HttpOnly; Path=\/; SameSite=Strict/)
+  return line.split(';')[0]
+ })
+ const orders=cookie=>request('admin/orders',null,{cookie}).then(r=>r.status)
+ assert.equal(await orders(session),200)
+ assert.equal(await orders(device),401)
+ assert.equal((await send({action:'lock'},session)).status,200)
+ assert.equal(await orders(session),401)
+ const unlock=await send(pin,device)
+ assert.equal(unlock.status,200)
+ const second=unlock.headers.get('set-cookie').split(';')[0]
+ assert.equal(await orders(second),200)
+ advance(1801000)
+ assert.equal(await orders(second),401)
+ for(let i=0;i<5;i++)assert.equal((await send({...pin,pin:'9876'},device)).status,401)
+ assert.equal((await send(pin,device)).status,401)
+ const again=await send({...pin,action:'password',password})
+ const token=again.headers.getSetCookie()[0].split(';')[0]
+ await send({action:'forget'},token)
+ assert.equal((await send(pin,token)).status,401)
 })

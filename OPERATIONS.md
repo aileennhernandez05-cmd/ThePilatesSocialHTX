@@ -37,3 +37,11 @@ Set MAINTENANCE to 1 to block checkout and pause the cleanup job while keeping p
 - [Square payment links](https://developer.squareup.com/reference/square/checkout-api/create-payment-link)
 - [Square refund notifications](https://developer.squareup.com/reference/square/refunds-api/webhooks/refund.updated)
 - [Square payment link removal](https://developer.squareup.com/reference/square/checkout-api/delete-payment-link)
+
+## Embedded card checkout
+
+The optional card form uses Square Web Payments SDK, CreateOrder and CreatePayment. It replaces the hosted link only when the server flag is enabled. Use one Square app per environment and the correct USD location. The application ID and location ID are browser identifiers. Tokens and signature keys stay server-side.
+
+- Private staging only first. Set SANDBOX_SQUARE_APPLICATION_ID and SANDBOX_SQUARE_EMBEDDED=enabled along with the sandbox access token, location, webhook URL and signature key, Resend key, sender and test inbox. Verify a payment with the real SDK, security challenge, a decline, a double tap, a lost response, callback and QR delivery and full and partial refunds. Confirm the SDK produces a cnon: card token and the settled payment reports source_type CARD. Check iPhone Safari and Instagram. Local mocks do not prove provider success.
+- Review the production changes independently. Production uses SQUARE_APPLICATION_ID and SQUARE_EMBEDDED=enabled in addition to the usual live configuration. Keep PSHTX_LIVE_SALES unset until the event, routing and tests pass. The embedded screen supports cards only. Never put card details or payment tokens in logs.
+- For an uncertain response, check the original receipt and reconcile its Square order in Studio before any new attempt. An unconfirmed payment cannot issue tickets. For rollback pause sales first, then prepare a separately reviewed configuration change to restore hosted checkout, recheck the integration and obtain approval before reopening.

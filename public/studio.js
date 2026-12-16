@@ -10,6 +10,7 @@ function button(text,run,cls='quiet'){
 }
 async function api(path='',payload){
  const r=await fetch('/api/admin'+path,payload?{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify(payload)}:{cache:'no-store'})
+ if(r.status===401)location.reload()
  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||({409:'Another change was saved first. Refresh to review it.',422:'Feature another event before removing this one.',400:'Check the date, amounts and class times. Each time must be unique.',403:'Sign in with the approved team account.'})[r.status]||'Could not confirm the change. Refresh and try again.')
  return r.json()
 }
@@ -503,3 +504,11 @@ function renderBooking(v){
   if(!current?.digest||confirm('Disable the previous link and make a new one?'))update('issue',current)
  },'primary'))
 }
+
+async function endSession(action){
+ try{await api('/session',{action});location.reload()}
+ catch{alert('Could not sign out. Check your connection and try again.')}
+}
+$('lockStudio').onclick=()=>endSession('lock')
+$('forgetStudio').onclick=()=>endSession('forget')
+addEventListener('pageshow',e=>{if(e.persisted)location.reload()})

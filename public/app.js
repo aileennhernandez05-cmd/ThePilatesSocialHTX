@@ -295,7 +295,7 @@ function configure(e){
  if(e.mode==='live'&&e.window==='open'){
   $('#details details:nth-of-type(4) p').textContent='Choose a class on the tickets page to check availability.'
  }
- $('#sharing p').textContent=candlelight?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to bring your mat and join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
+ $('#sharing p').textContent=candlelight?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
  $('.card b').textContent=eventName
  $('.card b').style.whiteSpace='normal'
  $('.card b').style.fontSize=Math.min(8,170/eventName.length)+'cqw'
