@@ -122,6 +122,14 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const html=await result.text()
     return new Response(event.candlelight?html.replace('Mat Pilates tickets','Candlelight with a View · Jan 22 · Tickets'):html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
    }
+   if(file==='/tickets.html'||file==='/thanks.html'){
+    const response=new Response(result.body,result)
+    const cdn=cfg.live?'https://web.squarecdn.com':'https://sandbox.web.squarecdn.com'
+    const pci=cfg.live?'https://pci-connect.squareup.com':'https://pci-connect.squareupsandbox.com'
+    response.headers.set('Content-Security-Policy',`default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' ${cdn}; frame-src ${cdn}; connect-src 'self' ${cdn} ${pci} https://o160250.ingest.sentry.io; style-src 'self' 'unsafe-inline' ${cdn}; font-src 'self' https://square-fonts-production-f.squarecdn.com https://d1g145x70srn7h.cloudfront.net`)
+    response.headers.set('Cache-Control','private,no-store')
+    return response
+   }
    if(cfg.live)return result
    const response=new Response(result.body,result)
    response.headers.set('Cache-Control','private,no-store')
@@ -141,6 +149,11 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(p==='/api/vendor-booking'){
     await limit(store,ip,'vendor-booking',40,now)
     return json(await reserveVendor(store,d,now))
+   }
+   if(p==='/api/pay'){
+    requireOK(req.headers.get('origin')===cfg.site,403)
+    await limit(store,ip,'pay',10,now)
+    return json(await core.pay(d))
    }
    if(p==='/api/checkout'){
     requireOK(d.type==='ticket'&&d.eventId&&d.eventId!=='december',410,'December ticket and vendor sales are closed.')
