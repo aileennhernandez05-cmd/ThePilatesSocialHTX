@@ -344,12 +344,21 @@ body:has(#details:not([hidden])) #share{visibility:hidden}
 #contact{display:grid;gap:19px}
 #guest #contact label{margin:0;font-size:13px;color:var(--text)}
 #guest #contact input:not([type=checkbox]){padding:7px 0 10px}
-#signer{font:italic 25px/1.2 Georgia,serif;overflow-wrap:anywhere;color:var(--ink);margin:18px 0 10px}
+/* Match the purchaser's copy. The name is a preview until consent is checked. */
+#contact .terms{min-width:0;margin-top:8px}
+#termsTitle{display:flex;align-items:center;gap:.18em;font:400 30px/1.15 House,Georgia,serif;letter-spacing:-.03em;color:var(--ink);margin:0}
+#termsTitle em{color:#771b39}
+#termsTitle:after{content:"";height:1px;flex:1;background:#d6b3a6;margin-left:10px}
+#contact #waiver{font:400 14.5px/1.55 Text,Arial,sans-serif;color:#402831;margin:12px 0 16px;overflow-wrap:anywhere;white-space:pre-line;text-wrap:pretty}
+.signature{background:#fcefed;padding:14px 16px;position:relative}
+#signer{font:italic 23px/1.2 Georgia,serif;overflow-wrap:anywhere;color:var(--ink);padding:0 45px 11px 0;border-bottom:1px solid #dabbb9;margin:0 0 9px}
 #signer:empty{display:none}
-#contact .terms{padding-top:5px}
-#termsTitle{font:400 24px/1.2 House;letter-spacing:-.025em;color:var(--ink)}
-#contact #waiver{font-size:14px;line-height:1.55;color:var(--text);margin:9px 0 6px}
-#guest #contact .accept{color:var(--ink);line-height:1.4}
+#signer:not(:empty):before{content:"Signing as";display:block;font:500 10px/1.4 Text,Arial,sans-serif;letter-spacing:.15em;text-transform:uppercase;margin-bottom:5px;color:#80213e;direction:ltr}
+#contact .signature:has(:checked) #signer:not(:empty):after{content:"";position:absolute;right:16px;top:18px;width:38px;height:38px;background:url(/seal.webp) center/contain no-repeat}
+#guest #contact .accept{color:var(--ink);font-size:13.5px;line-height:1.5;align-items:flex-start;padding:3px 0;min-height:44px}
+#guest #contact .accept input{width:20px;height:20px;margin-top:1px}
+@media(prefers-reduced-motion:no-preference){#contact .signature:has(:checked) #signer:not(:empty):after{animation:sealWaiver .32s var(--ease)}}
+@keyframes sealWaiver{from{transform:scale(1.12) rotate(-5deg);opacity:0}}
 #payment{min-height:267px}
 #cardBox{display:flex;flex-direction:column;margin:24px 0}
 #cardBox .payHeading{order:3;margin:16px 0 0;justify-content:center}
