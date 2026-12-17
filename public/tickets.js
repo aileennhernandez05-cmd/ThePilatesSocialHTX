@@ -53,7 +53,7 @@ function label(title,when,place){
  if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
  if(night){
   $('title').className=''
-  $('title').innerHTML='<strong class="groove"><b>Pilates</b> <b><small>&amp;</small> R&amp;B</b></strong><em>Candlelight with a View</em>'
+  $('title').innerHTML='<strong class="groove"><b>Pilates</b> <b><small>&amp;</small> R&amp;B</b></strong>'
   when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
  }else if(title==='Galentine and Mimosas'){
   $('title').className=''
@@ -99,7 +99,7 @@ async function load(keepReceipt=false){
  if(keepReceipt!==true)page('load')
  try{
   const next=preview?{
-   title:'Candlelight with a View',date:'2027-01-22',venue:'Forme HTX',start:'19:00',candlelight:true,mode:'preview',window:'open',
+   title:'Pilates & R&B',date:'2027-01-22',venue:'Forme HTX',start:'19:00',candlelight:true,mode:'preview',window:'open',
    sessions:[{at:'19:00',maxOrder:4}],price:4000,fee:150,limit:4,square:true,
    waiver:'I understand Pilates involves physical activity and I participate at my own risk, and release The Pilates Social HTX, its instructors and venue from liability for injury. All sales are final unless approved by The Pilates Social.'
   }:await get('/api/ticket-event')
@@ -132,7 +132,7 @@ async function load(keepReceipt=false){
    input.type='radio';input.name='class';input.value=i+1
    input.disabled=!available[i];input.onchange=()=>update(true)
    const name=time(s.at)
-   hint.textContent=available[i]?event.candlelight?'Candlelit mat Pilates':(s.duration?s.duration+' min':'CT'):'Sold out'
+   hint.textContent=available[i]?event.candlelight?'Mat Pilates':(s.duration?s.duration+' min':'CT'):'Sold out'
    el.append(input,name,hint)
    $('times').append(el)
    return {input,name,available:available[i]}
@@ -476,7 +476,7 @@ async function status(){
 async function share(){
  const url=location.origin+(preview?'/tickets/preview':'/tickets'),title=event?.title||'The Pilates Social HTX'
  try{
-  if(navigator.share)await navigator.share({title,text:preview?'Checkout preview only. No booking.':event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
+  if(navigator.share)await navigator.share({title,text:preview?'Checkout preview only. No booking.':event?.candlelight?'Pilates & R&B at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
   else{
    await navigator.clipboard.writeText(title+' · '+url)
    $('copied').hidden=false;setTimeout(()=>$('copied').hidden=true,2300)
