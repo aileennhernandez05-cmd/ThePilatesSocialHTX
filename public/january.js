@@ -12,7 +12,45 @@ size()
 addEventListener('resize',size,{passive:true})
 window.visualViewport?.addEventListener('resize',size,{passive:true})
 addEventListener('pageshow',size)
-// Shortcut to the two events, alongside all five original swipe positions.
+// Keep the full recap in the page flow. This shorter cut shares the bell
+// artwork, lettering, and album without scrolling the document for guests.
+const source=document.querySelector('#winter')
+const holiday=document.createElement('section')
+holiday.id='mistletoeSlide'
+holiday.setAttribute('aria-label','Mats & Mistletoe')
+holiday.innerHTML='<video muted playsinline loop preload="none" aria-hidden="true" poster="december/mistletoe.webp"></video><div class="season"><h3>Mats &amp; Mistletoe</h3><button class="heroAction" aria-haspopup="dialog">View film &amp; photos</button></div>'
+const snow=source.querySelector('.snow').cloneNode(true)
+while(snow.childElementCount>28)snow.lastChild.remove()
+const sceneArt=source.querySelector('.titleArt').cloneNode(true)
+sceneArt.querySelector('.bells').onclick=()=>source.querySelector('.bells').click()
+holiday.querySelector('.heroAction').onclick=()=>document.querySelector('#watch').click()
+holiday.querySelector('.season').prepend(sceneArt)
+holiday.prepend(snow)
+heroSlide.append(holiday)
+const film=holiday.querySelector('video')
+film.muted=film.defaultMuted=film.playsInline=true
+film.addEventListener('playing',()=>film.classList.add('running'))
+const canMove=()=>motion.matches&&!navigator.connection?.saveData
+let viewing=true
+function holidayPlayback(){
+ const active=heroSlide.classList.contains('mistletoe')&&!heroSlide.hidden
+ holiday.inert=!active
+ holiday.setAttribute('aria-hidden',String(!active))
+ holiday.classList.toggle('visible',active)
+ if(!active||!viewing||document.hidden||document.querySelector('dialog[open]')||!canMove()){
+  if(!film.paused)film.pause()
+  return
+ }
+ if(!film.hasAttribute('src'))film.src='december/mistletoe.mp4#t=2'
+ film.play().catch(()=>{})
+}
+new MutationObserver(holidayPlayback).observe(heroSlide,{attributeFilter:['data-reel','hidden']})
+new MutationObserver(holidayPlayback).observe(document.body,{subtree:true,attributeFilter:['open']})
+new IntersectionObserver(([e])=>{viewing=e.isIntersecting;holidayPlayback()}).observe(heroSlide)
+document.addEventListener('visibilitychange',holidayPlayback)
+motion.addEventListener('change',holidayPlayback)
+holidayPlayback()
+// Keep the January and February shortcuts alongside the automatic reel.
 const months=document.createElement('div')
 months.id='switch'
 months.setAttribute('role','group')
@@ -41,13 +79,6 @@ if(!listenKey)return
 let engaged=false,away=false,touch=null
 const januaryVisible=()=>document.body.classList.contains('night')&&!heroSlide.hidden
 const inJanuary=()=>!away&&!document.hidden&&januaryVisible()&&!document.querySelector('dialog[open]')
-function paintMix(){
- const label=(engaged?'Pause ':'Play ')+'Take Care · DJ Lex'
- note.hidden=!januaryVisible()||visibleFraction()===0
- note.title=label
- note.setAttribute('aria-label',label)
- note.setAttribute('aria-pressed',String(engaged&&!note.hidden))
-}
 let context,gain,buffer,decode,track,startedAt=0,offset=0,stopTimer,intent=0
 const trackRate=1
 function bytes(data){
@@ -112,99 +143,113 @@ function syncTrack(){
  if(volume===0)stopTimer=setTimeout(stopTrack,810)
 }
 
-let awaitingGesture=true;
-const pausedKey=keyName+'.paused';
-try{awaitingGesture=sessionStorage.getItem(pausedKey)!=='yes'}catch{}
-async function startTrack(automatic=false){
- const token=++intent;
+// Default on. The only stored preference is an explicit mute in this tab.
+const pausedKey=keyName+'.paused'
+let muted=false,ready=false,starting=false
+try{muted=sessionStorage.getItem(pausedKey)==='yes'}catch{}
+function remember(value){
+ muted=value
+ try{sessionStorage.setItem(pausedKey,value?'yes':'no')}catch{}
+}
+function paintMix(){
+ document.body.toggleAttribute('data-music-muted',muted)
+ const playing=ready&&!muted
+ const label=playing?'Mute music':'Play music'
+ note.hidden=heroSlide.hidden||!['0','3'].includes(document.body.dataset.page)
+ note.title=label
+ note.setAttribute('aria-label',label)
+ note.setAttribute('aria-pressed',String(playing))
+}
+function syncAudio(){
+ engaged=ready&&!muted
+ syncTrack()
+ paintMix()
+}
+function wakeAudio(fromGesture=false){
+ if(muted||away||document.hidden||ready||(!fromGesture&&starting))return
+ const token=++intent
+ starting=true
  try{
-  if(!automatic)note.setAttribute('aria-busy','true');
   if(!context){
-   context=new (window.AudioContext||window.webkitAudioContext)();
-   gain=context.createGain();gain.gain.value=0;gain.connect(context.destination);
+   context=new (window.AudioContext||window.webkitAudioContext)()
+   gain=context.createGain()
+   gain.gain.value=0
+   gain.connect(context.destination)
    context.onstatechange=()=>{
-    if(context.state==='running')syncTrack();
-    else if(engaged&&track){stopTrack();engaged=false;awaitingGesture=true;paintMix();schedule()}
+    if(context.state==='running'){
+     if(buffer){ready=true;syncAudio()}
+     return
+    }
+    ready=false
+    if(track)stopTrack()
+    syncAudio()
    }
   }
-  // A blocked resume can remain pending. Never show Pause until audio can run.
-  const awake=context.resume();
-  decode??=decodeTrack();
-  const [audio]=await Promise.all([decode,awake]);
-  if(token!==intent)return;
-  if(context.state!=='running')throw new Error('Audio suspended');
-  if(automatic&&(!awaitingGesture||visibleFraction()===0))return;
-  if(navigator.audioSession?.type==='auto'){
-   try{navigator.audioSession.type='playback'}catch{}
-  }
-  awaitingGesture=false;
-  engaged=true;buffer=audio;syncTrack();paintMix();schedule()
- }catch{
-  if(token!==intent)return;
-  decode=null;engaged=false;paintMix();
-  if(automatic)return;
-  note.title='Tap to retry playback';
-  note.setAttribute('aria-label',note.title)
- }finally{if(token===intent)note.removeAttribute('aria-busy')}
+  // Resume directly inside any qualifying gesture, even if the automatic
+  // attempt is still pending. Only one decoder and one source are used.
+  const awake=context.state==='running'?Promise.resolve():context.resume()
+  decode??=decodeTrack().catch(error=>{decode=null;throw error})
+  Promise.all([awake,decode]).then(([,decoded])=>{
+   if(token!==intent||muted)return
+   buffer=decoded
+   ready=context.state==='running'
+   if(ready&&navigator.audioSession?.type==='auto'){
+    try{navigator.audioSession.type='playback'}catch{}
+   }
+   syncAudio()
+  }).catch(()=>{
+   if(token===intent){ready=false;syncAudio()}
+  }).finally(()=>{if(token===intent)starting=false})
+ }catch{starting=false;ready=false;syncAudio()}
 }
-function enableListening(){
- const tryStart=()=>{
-  if(awaitingGesture&&visibleFraction()>0)startTrack(true)
- };
- const firstTap=e=>{
-  if(!awaitingGesture||!e.isTrusted||e.target.closest('button,a,input,dialog,[role=button]'))return;
-  if(e.type==='touchend'){
-   if(!touch||e.touches.length)return;
-   const at=e.changedTouches[0];
-   if(Math.hypot(at.clientX-touch.clientX,at.clientY-touch.clientY)>12)return
-  }
-  tryStart()
- };
- // Keep the note as the normal pause/play control. A tap on the artwork
- // also starts playback when an audible automatic start is disallowed.
- addEventListener('touchend',firstTap,{passive:true,capture:true});
- addEventListener('click',firstTap,{passive:true,capture:true});
- if(document.hidden){
-  const firstVisible=()=>{
-   if(!document.hidden){document.removeEventListener('visibilitychange',firstVisible);tryStart()}
-  };
-  document.addEventListener('visibilitychange',firstVisible)
- }else tryStart();
- window.visualViewport?.addEventListener('resize',fadeMix,{passive:true});
- window.visualViewport?.addEventListener('scroll',fadeMix,{passive:true});
- addEventListener('touchmove',e=>{
-  if(!touch||e.touches.length!==1||!inJanuary()||!engaged)return;
-  const dx=Math.abs(touch.clientX-e.touches[0].clientX),dy=touch.clientY-e.touches[0].clientY;
-  const travel=dx>Math.max(8,Math.abs(dy)*1.4)?Math.min(1,dx/Math.max(1,heroSlide.clientWidth)):0;
-  if(sideways!==travel){sideways=travel;syncTrack()}
- },{passive:true});
- addEventListener('touchcancel',()=>{touch=null;sideways=0;fadeMix();schedule()},{passive:true})
+function firstInteraction(e){
+ if(!e.isTrusted||muted||ready||note.contains(e.target))return
+ wakeAudio(true)
 }
-
+for(const type of ['pointerdown','pointerup','touchend','keydown','click']){
+ addEventListener(type,firstInteraction,{capture:true,passive:true})
+}
+note.onclick=()=>{
+ if(ready&&!muted){
+  remember(true)
+  intent++
+  starting=false
+ }else{
+  remember(false)
+  wakeAudio(true)
+ }
+ syncAudio()
+}
 let frame=0
 function fadeMix(){
  if(frame)return
- frame=requestAnimationFrame(()=>{frame=0;syncTrack();paintMix()})
-}
-note.onclick=()=>{
- try{sessionStorage.setItem(pausedKey,engaged?'yes':'no')}catch{}
- awaitingGesture=false
- if(engaged){
-  intent++;engaged=false;syncTrack();paintMix()
- }else startTrack()
+ frame=requestAnimationFrame(()=>{frame=0;syncTrack()})
 }
 heroSlide.addEventListener('touchstart',e=>{
  touch=e.touches.length===1?e.touches[0]:null
 },{passive:true})
-addEventListener('touchend',()=>{touch=null;sideways=0;fadeMix()},{passive:true})
-addEventListener('scroll',fadeMix,{passive:true})
-addEventListener('resize',fadeMix,{passive:true})
-const scene=()=>{sideways=0;syncTrack();paintMix()}
+addEventListener('touchmove',e=>{
+ if(!touch||e.touches.length!==1||!inJanuary()||!engaged)return
+ const dx=Math.abs(touch.clientX-e.touches[0].clientX),dy=touch.clientY-e.touches[0].clientY
+ const travel=dx>Math.max(8,Math.abs(dy)*1.4)?Math.min(1,dx/Math.max(1,heroSlide.clientWidth)):0
+ if(sideways!==travel){sideways=travel;syncTrack()}
+},{passive:true})
+for(const type of ['touchend','touchcancel'])addEventListener(type,()=>{
+ touch=null;sideways=0;fadeMix()
+},{passive:true})
+for(const view of [window,window.visualViewport]){
+ view?.addEventListener('scroll',fadeMix,{passive:true})
+ view?.addEventListener('resize',fadeMix,{passive:true})
+}
+const scene=()=>{
+ sideways=0
+ if(inJanuary())wakeAudio()
+ syncAudio()
+}
 new MutationObserver(scene).observe(document.body,{attributeFilter:['class','data-page']})
 new MutationObserver(scene).observe(document.body,{subtree:true,attributeFilter:['open']})
 document.addEventListener('visibilitychange',scene)
 addEventListener('pagehide',()=>{away=true;scene();stopTrack()})
 addEventListener('pageshow',()=>{away=false;scene()})
-paintMix()
-enableListening()
+scene()
 })()

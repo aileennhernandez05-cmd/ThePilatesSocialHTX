@@ -136,7 +136,7 @@
   source=null
  }
  async function play(manual){
-  if(!manual&&(!inside||played||performance.now()-last<2400))return
+  if(!manual&&(document.body.hasAttribute('data-music-muted')||!inside||played||performance.now()-last<2400))return
   const current=++attempt
   clip??=fetch(document.body.hasAttribute('data-tour')?'/tour/sleigh.mp3':'/sleigh.mp3').then(r=>{
    if(!r.ok)throw Error()
@@ -144,7 +144,7 @@
   }).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{clip=null;return null})
   const buffer=await clip
   if(!buffer||current!==attempt||ctx.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
-  if(!manual&&(!inside||played))return
+  if(!manual&&(document.body.hasAttribute('data-music-muted')||!inside||played))return
   fade()
   played=true
   last=performance.now()
@@ -164,6 +164,9 @@
    else ctx.resume().then(()=>play(manual)).catch(()=>{})
   }catch{}
  }
+ if(staged)new MutationObserver(()=>{
+  if(document.body.hasAttribute('data-music-muted'))fade()
+ }).observe(document.body,{attributeFilter:['data-music-muted']})
  bells.addEventListener('click',()=>unlock(true))
  for(const type of ['touchend','click','keydown','pointerdown'])addEventListener(type,e=>{
   if(!e.target.closest?.('.bells,#watch'))unlock()
