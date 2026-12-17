@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=waiver1">
-<script type="module" src="/tickets.js?v=waiver1"></script>
+<link rel="stylesheet" href="/tickets.css?v=sign1">
+<script type="module" src="/tickets.js?v=sign1"></script>
 </head>
 <body class="byNight">
 <header>
@@ -67,7 +67,8 @@
     <div class="terms" role="group" aria-labelledby="termsTitle">
      <h3 id="termsTitle">Liability waiver</h3>
      <p id="waiver"></p>
-     <label class="accept"><input type="checkbox" name="consent" required aria-describedby="waiver"> I agree to the waiver and sales terms.</label>
+     <p id="signer" dir="auto"></p>
+     <label class="accept"><input type="checkbox" name="consent" required aria-describedby="waiver signer"> I agree to the waiver and sales terms and sign electronically using my name above.</label>
     </div>
     <button class="primary" id="next" type="submit">Continue to payment</button>
     </div>

@@ -1,6 +1,6 @@
 import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=paychoice1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
-import {buildOrder,reserve} from './ticketing.js?v=tear1'
+import {buildOrder,reserve} from './ticketing.js?v=sign1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -15,6 +15,15 @@ function measure(step){
 }
 let ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
 const form=$('guest')
+function updateSigner(){
+ const name=[form.elements.firstName,form.elements.lastName].map(x=>x.value.trim()).join(' ').trim()
+ if($('signer').textContent!==name)form.elements.consent.checked=false
+ $('signer').textContent=name
+}
+if(form){
+ form.addEventListener('input',updateSigner)
+ form.addEventListener('change',updateSigner)
+}
 let event,slots=[],qty=1,key,busy=false,serial=0,orderKey,receiptTimer
 let previous=0
 function time(at){
@@ -150,6 +159,7 @@ $('continue').onclick=async()=>{
  $('done').textContent=event.mode==='live'?'Continue to Square':'Continue to Square Sandbox'
  form.elements.consent.checked=false
  $('cardBox').hidden=!event.square
+ updateSigner()
  showStep(false,false)
  const poster=document.querySelector('.poster'),height=poster.offsetHeight
  page('details')
@@ -165,6 +175,7 @@ $('continue').onclick=async()=>{
     const input=form.elements[name]
     input.value=value;input.readOnly=true
    }
+   updateSigner()
    $('cardBox').classList.add('sample')
    document.querySelector('.payHeading span').textContent='Demo only'
    for(const type of ['applePay','googlePay'])enableMethod(type)
@@ -282,6 +293,8 @@ form.onsubmit=async e=>{
  e.preventDefault()
  if(busy||!key||!qty||$('details').hidden)return
  if(!paying){
+  updateSigner()
+  if(!form.reportValidity())return
   showStep(true)
   if(event.square&&!preview&&!$('wallets').firstChild)prepareCard()
   return
