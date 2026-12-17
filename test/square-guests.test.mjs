@@ -54,6 +54,11 @@ test('Square import is atomic, costs no second charge and supports separate arri
  assert.equal(guests.length,2)
  assert.equal(guests[0].receipt,'AB123')
  const id=guests[0].code
+ const block=await t.checkin({id,verified:true})
+ assert.equal(block.result,'waiver')
+ const token=block.url.split('#')[1]
+ const opened=await t.waivers.guest({token,action:'open'})
+ await t.waivers.guest({token,action:'sign',agreement:opened.agreement,id:opened.id,name:'Morgan Smith',consent:true,device:crypto.randomUUID()})
  assert.equal((await t.checkin({id})).result,'verify')
  for(const expected of ['ok','already'])assert.equal((await t.checkin({id,verified:true})).result,expected)
  assert.equal((await t.checkin({})).guests[1].in,false)

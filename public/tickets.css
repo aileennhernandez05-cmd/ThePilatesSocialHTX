@@ -388,3 +388,9 @@ body:has(#details:not([hidden])) #share{visibility:hidden}
 #qrList.groupPasses figure{flex:0 0 100%;background:white;border-radius:18px;padding:15px 4px 18px;scroll-snap-stop:always}
 #qrList.groupPasses strong{display:block;font-size:12px;font-weight:500;letter-spacing:.15em;text-transform:uppercase}
 #qrList.groupPasses img{width:min(226px,92%);margin:6px auto 4px}
+
+#guest #contact .gift{align-items:center;margin-top:-6px}
+#whoSigns{font-size:13px;color:var(--text);line-height:1.5;margin:0 0 12px}
+#qrList .passState{font-size:13px;color:var(--ink);margin:8px auto}
+#qrList .sendPass{font-size:14px;color:white;background:var(--ink);border-radius:32px;padding:11px 18px;max-width:98%}
+.refreshSignatures{font-size:13px;text-decoration:underline;text-underline-offset:3px}

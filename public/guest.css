@@ -24,3 +24,9 @@ button,a{cursor:pointer}
  main:has(#guestList:not([hidden]))>img{display:none}
  main:has(#guestList:not([hidden])) h1{font-size:36px;margin:6px 0 18px}
 }
+#waiverSheet{width:min(90vw,380px);margin:auto;border:0;border-radius:22px;background:#fffaf5;color:#571229;padding:24px;max-height:94svh}
+#waiverSheet::backdrop{background:#2e0c1bad;backdrop-filter:blur(8px)}
+#waiverSheet h2{font:normal 33px/1.1 House,Georgia,serif;margin:0 auto 8px}
+#waiverSheet strong{font-size:12px;letter-spacing:.09em}
+#signCode{display:block;width:min(100%,254px);border-radius:14px;margin:12px auto}
+#waiverSheet p{font-size:14px;text-wrap:balance}#waiverSheet button{margin:10px 0 0}

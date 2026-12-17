@@ -24,21 +24,25 @@ async function render(count,overrides={}){
  })
  return {saved,order,pages}
 }
-test('purchaser waiver includes one signature, version, local time and every ticket',async()=>{
- for(const count of [1,2,3,4]){
-  const {order,saved,pages}=await render(count)
-  assert.equal(pages.length,1)
-  const [body]=pages
-  for(const field of [saved.waiver,saved.waiverVersion,declaration,order.title,saved.venue,...order.ids])assert.ok(body.includes(field),field)
-  assert.equal(body.match(/Jamie Sample/g).length,1)
-  assert.equal(body.match(/PSHTX-C1-/g).length,count)
-  assert.match(body,/December 17, 2026 · 9:00 AM (CST|GMT-6)/)
-  assert.match(body,/Page 1 of 1/)
- }
+test('each participant copy holds a single ticket and the signed version and local time',async()=>{
+ const {order,saved,pages}=await render(1)
+ assert.equal(pages.length,1)
+ const [body]=pages
+ for(const field of [saved.waiver,saved.waiverVersion,declaration,order.title,saved.venue,...order.ids])assert.ok(body.includes(field),field)
+ assert.equal(body.match(/Jamie Sample/g).length,1)
+ assert.equal(body.match(/PSHTX-C1-/g).length,1)
+ assert.match(body,/December 17, 2026 · 9:00 AM (CST|GMT-6)/)
+ assert.match(body,/Page 1 of 1/)
 })
-test('long saved terms retain the full record and leave the signature and tickets together',async()=>{
+test('a personal waiver can never certify a group or a gift recipient',async()=>{
+ for(const count of [0,2,3,4])await assert.rejects(render(count),/exactly one ticket/)
+ const {pages}=await render(3,{orderOnly:true})
+ assert.match(pages[0],/Sales acceptance only/)
+ assert.doesNotMatch(pages[0],/PSHTX-C1-/)
+})
+test('long saved terms retain the full record and leave the signature and ticket together',async()=>{
  const waiver='A long saved paragraph. '.repeat(112)+'Z'.repeat(300)+' End.'
- const {order,pages}=await render(4,{waiver,waiverVersion:'archived-v2',consentAt:'2026-07-21T18:09:57.000Z'})
+ const {order,pages}=await render(1,{waiver,waiverVersion:'archived-v2',consentAt:'2026-07-21T18:09:57.000Z'})
  assert.ok(pages.length>1)
  assert.equal(pages.join('').match(/A long saved paragraph\./g).length,112)
  assert.equal(pages.join('').match(/Z/g).length,300)

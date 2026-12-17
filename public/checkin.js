@@ -32,17 +32,20 @@ function groupTickets(rows){
 function render(){
  const q=$('search').value.trim().replace(/^#/,'').toLowerCase()
  $('rows').replaceChildren()
- for(const g of guests.filter(v=>(v.name+' '+v.id+' '+(v.receipt||'')).toLowerCase().includes(q))){
+ for(const g of guests.filter(v=>(v.name+' '+(v.buyer||'')+' '+v.id+' '+(v.receipt||'')).toLowerCase().includes(q))){
   const button=document.createElement('button')
   const who=document.createElement('strong'),line=document.createElement('small'),action=document.createElement('span')
   who.textContent=g.name
   line.textContent=detailFor(g)+' · '+signedTime(g.time)
-  action.textContent=g.in?'Undo entry':'Check in'
+  if(g.buyer&&g.buyer!==g.name)line.textContent+=' · Booked by '+g.buyer
+  if(g.signed)line.textContent+=' · Signed'
+  action.textContent=g.in?'Undo entry':g.signed?'Check in':'Get waiver'
   button.classList.toggle('entered',g.in)
   button.disabled=busy
   button.append(who,action,line)
   button.onclick=()=>{
-   const warning=g.external&&!g.in?'Check the Square receipt and confirm the waiver is complete.\n\n':''
+   if(!g.in&&!g.signed){scan(g.code,false,false,true);return}
+   const warning=g.external&&!g.in?'Confirm the guest’s Square receipt.\n\n':''
    if(confirm(warning+action.textContent+' · '+g.name+' · '+line.textContent+'?'))scan(g.code,g.in,g.external)
   }
   $('rows').append(button)
@@ -73,13 +76,39 @@ function message(title,detail='',state='notice'){
 function error(e){message(e.message,'','attention')}
 function outcome(r,stale=false,refreshing=false){
  const guest=guests.find(g=>g.id===r.id)
- const label={verify:'Check the receipt and waiver in the guest list',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'}[r.result]
+ const label={signed:'Signed · Confirm entry in the guest list',waiver:'Signature needed',verify:'Verify the Square receipt in the guest list',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'}[r.result]
  const title=label+(r.name?' · '+r.name:'')
  const count=guest&&guest.quantity>1&&!stale&&!refreshing?' · '+guest.checked+' of '+guest.quantity+' checked in':''
  const info=guest?detailFor(guest)+count:r.id||''
  message(title,info+(stale?' · Refresh the guest list.':''),r.result==='ok'?'ok':r.result==='undone'?'notice':'attention')
 }
-async function scan(id,undo=false,verified=false){
+function displayWaiver(r){
+ const sheet=$('waiverSheet')
+ $('waiverTicket').textContent=r.id
+ $('signCode').src=r.qr
+ $('sendWaiver').textContent='Share private link'
+ $('sendWaiver').onclick=async()=>{
+  try{
+   if(navigator.share)await navigator.share({title:'Your Pilates Social waiver',url:r.url})
+   else{
+    await navigator.clipboard.writeText(r.url)
+    $('sendWaiver').textContent='Link copied'
+   }
+  }catch(e){if(e.name!=='AbortError')window.prompt('Copy private link',r.url)}
+ }
+ sheet.showModal()
+}
+function clearWaiver(){
+ $('signCode').removeAttribute('src')
+ $('sendWaiver').onclick=null
+ $('waiverTicket').textContent=''
+}
+$('waiverSheet').onclose=()=>{
+ clearWaiver()
+ lastCode=null
+ if(pin)refresh().catch(error)
+}
+async function scan(id,undo=false,verified=false,waiverOnly=false){
  if(busy||!pin||!id)return
  const version=epoch
  busy=true
@@ -87,8 +116,13 @@ async function scan(id,undo=false,verified=false){
  $('rows').inert=true
  message('Checking ticket…')
  try{
-  const r=await call({id,undo,verified})
+  const r=await call({id,undo,verified,waiverOnly})
   if(epoch!==version)return
+  if(r.result==='waiver'){
+   await stop().catch(()=>{})
+   if(epoch!==version)return
+   displayWaiver(r)
+  }
   outcome(r,false,true)
   try{
    await refresh()
@@ -106,12 +140,12 @@ async function scan(id,undo=false,verified=false){
 }
 function onCode(text){
  if(!/^PS2\.[RS][0-9a-f]{32}\.[0-9a-f]{40}$/.test(text)){
-  if(!busy&&pin)message('No active ticket','Show a Pilates Social QR code.','attention')
+  if(!busy&&pin&&!$('waiverSheet').open)message('No active ticket','Show a Pilates Social QR code.','attention')
   return
  }
  const now=performance.now()
  if(text===lastCode&&now-lastSeen<1350){lastSeen=now;return}
- if(busy||!pin)return
+ if(busy||!pin||$('waiverSheet').open)return
  lastCode=text;lastSeen=now
  scan(text)
 }
@@ -164,6 +198,7 @@ function lock(){
  $('refresh').disabled=false
  $('rows').inert=false
  pin='';guests=[]
+ $('waiverSheet').close();clearWaiver()
  $('search').value=''
  $('result').textContent=''
  $('guestList').hidden=true
