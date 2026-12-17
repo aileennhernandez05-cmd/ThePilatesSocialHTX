@@ -1,3 +1,4 @@
+import {sampleRun,sampleReport} from './lib/pickup-check.mjs'
 import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
@@ -128,6 +129,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
+  if(req.method==='GET'&&p==='/tour/pickup-sample'&&env.PSHTX_CONTEXT==='sandbox')return await sampleReport(env)
   if(p==='/tour'||p.startsWith('/tour/'))return await tour(req,url,p,env)
   if(p==='/january.css'||p==='/january.js')return new Response(null,{status:404})
   if(p==='/listen-preview.html'||p==='/mix-duo.webp'||p==='/listen'||p.startsWith('/listen/')){
@@ -317,6 +319,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
 export default {
  fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
  async scheduled(event,env){
+  if(env.PSHTX_CONTEXT==='sandbox')await sampleRun(env).catch(()=>{})
   if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled')return
   const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
   if(cfg.ready&&!cfg.maintenance)await tickets(hostedStore(env.DB,cfg.store),cfg).expire()
