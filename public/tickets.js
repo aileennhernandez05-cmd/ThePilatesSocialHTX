@@ -1,6 +1,6 @@
 import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=paychoice1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
-import {buildOrder,reserve} from './ticketing.js?v=sign1'
+import {buildOrder,reserve} from './ticketing.js?v=seats1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -16,10 +16,13 @@ function measure(step){
 let ref=/^\/thanks(?:\.html)?\/?$/.test(location.pathname)?query.get('ref'):null
 const form=$('guest')
 function updateSigner(){
+ if(!$('signer'))return
+ $('whoSigns').textContent=form.elements.gift.checked?'Your signature confirms the purchase. Share each private ticket link so every attendee can sign.':qty===1?'You’re signing for your own ticket.':'Your signature covers ticket 1. After payment, share a separate link with each guest to sign.'
  const name=[form.elements.firstName,form.elements.lastName].map(x=>x.value.trim()).join(' ').trim()
  if($('signer').textContent!==name)form.elements.consent.checked=false
  $('signer').textContent=name
 }
+if(form.elements.gift)form.elements.gift.onchange=()=>{form.elements.consent.checked=false}
 if(form){
  form.addEventListener('input',updateSigner)
  form.addEventListener('change',updateSigner)
@@ -329,7 +332,7 @@ form.onsubmit=async e=>{
   }
   const values=Object.fromEntries(new FormData(form))
   values.name=values.firstName.trim()+' '+values.lastName.trim()
-  const signature=JSON.stringify([values.name,values.email,values.phone])
+  const signature=JSON.stringify([values.name,values.email,values.phone,!!values.gift])
   if(orderKey&&signature!==orderKey)key=crypto.randomUUID()
   orderKey=signature
   const data=buildOrder(event,previous+1,qty,form.elements.consent.checked,key,values)
@@ -382,6 +385,7 @@ async function status(){
  $('receiptMode').textContent='Your reservation'
  $('qrList').replaceChildren()
  document.querySelector('.passPicker')?.remove()
+ document.querySelector('.refreshSignatures')?.remove()
  showReceipt('Checking payment','Waiting for Square to confirm.','')
  }
  try{
@@ -396,12 +400,19 @@ async function status(){
   if(!text[answer.status])throw Error()
   $('receiptMode').textContent=live?'The Pilates Social HTX':'Square Sandbox'
   const help=live?(answer.emailed?'Your confirmation is on its way.':'For help, contact thepilatessocialhtx@gmail.com.'):'Test only. No event entry.'
-  showReceipt(text[answer.status],paid?(answer.ids.length>1?'One code per person. Send each guest a different ticket screenshot.':'Show your code at check-in.'):check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
+  showReceipt(text[answer.status],paid?(answer.seats?.some(s=>!s.signed)?'Share one private link per guest. Each guest must sign before check-in.':'Show your code at check-in.'):check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
   if(paid){
    chime();stamp(answer.name)
    const codes=$('qrList'),total=answer.ids.length
    codes.replaceChildren()
    codes.classList.toggle('groupPasses',total>1)
+   if(answer.seats?.some(s=>!s.signed)){
+    const reload=document.createElement('button')
+    reload.textContent='Refresh signatures'
+    reload.className='refreshSignatures'
+    reload.onclick=()=>{attempts=0;status()}
+    codes.after(reload)
+   }
    if(total>1){
     const tabs=document.createElement('div')
     tabs.className='passPicker'
@@ -431,7 +442,31 @@ async function status(){
      number.textContent='Ticket '+(index+1)+' of '+total
      pass.append(number)
     }
-    pass.append(img,caption);codes.append(pass)
+    pass.append(img,caption)
+    const seat=answer.seats?.[index]
+    if(seat){
+     const state=document.createElement('p')
+     state.className='passState'
+     state.textContent=seat.signed?'Waiver signed':'Signature needed'
+     pass.append(state)
+     if(!seat.signed){
+      const send=document.createElement('button')
+      send.type='button'
+      send.className='sendPass'
+      send.textContent='Share ticket '+(index+1)+' & waiver'
+      send.onclick=async()=>{
+       try{
+        if(navigator.share)await navigator.share({title:answer.title,text:'Here’s your ticket for '+answer.title+'. Sign your own waiver before check-in.',url:seat.url})
+        else if(navigator.clipboard){
+         await navigator.clipboard.writeText(seat.url)
+         send.textContent='Private link copied'
+        }else window.prompt('Copy this private ticket link',seat.url)
+       }catch(e){if(e.name!=='AbortError')window.prompt('Copy this private ticket link',seat.url)}
+      }
+      pass.append(send)
+     }
+    }
+    codes.append(pass)
    }
   }
  }catch{

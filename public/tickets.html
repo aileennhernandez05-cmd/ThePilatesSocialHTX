@@ -21,9 +21,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=clear1">
 <link rel="preload" href="/serif.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="/script.ttf" as="font" type="font/ttf" crossorigin>
-<link rel="stylesheet" href="/tickets.css?v=passes2">
+<link rel="stylesheet" href="/tickets.css?v=seats1">
 <link rel="stylesheet" href="/groove.css?v=1">
-<script type="module" src="/tickets.js?v=passes2"></script>
+<script type="module" src="/tickets.js?v=seats1"></script>
 </head>
 <body class="byNight">
 <header>
@@ -76,10 +76,14 @@
     </div><label>Email<input name="email" autocomplete="email" type="email" required maxlength="150"></label>
     <label>Phone<input name="phone" autocomplete="tel" type="tel" required maxlength="22" pattern="[0-9\(\)+. \-]{7,22}"></label>
     <div class="terms" role="group" aria-labelledby="termsTitle">
-     <h3 id="termsTitle">Liability waiver</h3>
+     <h3 id="termsTitle">Liability <em>Waiver</em></h3>
      <p id="waiver"></p>
-     <p id="signer" dir="auto"></p>
-     <label class="accept"><input type="checkbox" name="consent" required aria-describedby="waiver signer"> I agree to the waiver and sales terms and sign electronically using my name above.</label>
+     <label class="accept gift"><input name="gift" type="checkbox"> I’m buying for others only</label>
+     <p id="whoSigns" aria-live="polite"></p>
+     <div class="signature">
+      <p id="signer" dir="auto"></p>
+      <label class="accept"><input type="checkbox" name="consent" required aria-describedby="waiver signer"> I agree to the waiver and sales terms and sign electronically using my name above.</label>
+     </div>
     </div>
     <button class="primary" id="next" type="submit">Continue to payment</button>
     </div>

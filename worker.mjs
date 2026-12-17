@@ -90,6 +90,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    const d=await body(req)
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
+   if(p==='/api/admin/waiver')return json(await core.waivers.studio(d))
    if(p==='/api/admin/orders')return json(await core.reconcile(d.ref))
    if(p==='/api/admin/square-guests')return json(await core.squareGuests(d))
    if(p==='/api/admin/event')return json(await saveEvent(store,d,now))
@@ -137,7 +138,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
      'Content-Security-Policy':"default-src 'self'; connect-src 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }})
    }
-   const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
+   const file=({'':'/index.html','/links':'/links/index.html','/tickets':'/tickets.html','/thanks':'/thanks.html','/waiver':'/waiver.html','/checkin':'/checkin.html','/vendors':'/vendor.html','/vendor':'/vendor.html'})[p]||p
    const asset=new URL(file,url.origin)
    if(asset.origin!==url.origin)return json({},404)
    const result=await env.ASSETS.fetch(new Request(asset,{headers:req.headers}))
@@ -154,6 +155,14 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const event=await publicEvent(store,cfg,now)
     const html=await result.text()
     return new Response(event.candlelight?html.replace('Mat Pilates tickets','Candlelight with a View · Jan 22 · Tickets'):html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex'}})
+   }
+   if(file==='/waiver.html'){
+    const response=new Response(result.body,result)
+    response.headers.set('Cache-Control','private,no-store')
+    response.headers.set('Referrer-Policy','no-referrer')
+    response.headers.set('X-Robots-Tag','noindex, nofollow')
+    response.headers.set('Content-Security-Policy',"default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data:")
+    return response
    }
    if(file==='/tickets.html'||file==='/thanks.html'){
     const response=new Response(result.body,result)
@@ -183,6 +192,11 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    if(p==='/api/vendor-booking'){
     await limit(store,ip,'vendor-booking',40,now)
     return json(await reserveVendor(store,d,now))
+   }
+   if(p==='/api/attendee'){
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===cfg.site,403)
+    await limit(store,ip,d.action==='open'?'attendee-view':'attendee-write',d.action==='open'?360:180,now)
+    return json(await core.waivers.guest(d))
    }
    if(p==='/api/pay'){
     requireOK(req.headers.get('origin')===cfg.site,403)

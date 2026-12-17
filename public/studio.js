@@ -230,11 +230,43 @@ function renderOrders(){
  const list=$('orders'),q=$('query').value.trim().toLowerCase()
  list.replaceChildren()
  for(const o of cachedOrders){
-  if(($('kind').value&&o.status!==$('kind').value)||!([o.title,o.ref.slice(-6),o.name,o.receipt].join(' ')).toLowerCase().includes(q.replace(/^#/,'')))continue
+  if(($('kind').value&&o.status!==$('kind').value)||!([o.title,o.ref.slice(-6),o.name,o.receipt,...(o.waivers||[]).flatMap(w=>[w.name,w.id])].join(' ')).toLowerCase().includes(q.replace(/^#/,'')))continue
   const stamp=new Date(o.expires).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})
   const detail=[o.external?'Square '+(o.receipt?'#'+o.receipt:''):o.ref.slice(-6),o.day,o.time,o.quantity+(o.quantity===1?' seat':' seats'),cash(o.total),o.status==='held'?'Until '+stamp+' CT':''].filter(Boolean).join(' · ')
   const action=o.linked?button('Check Square',()=>loadOrders(o.ref)):node('span','')
   record(list,o.status,o.external?o.name:o.title,detail,action)
+  if(o.waivers?.length){
+   const panel=node('details','','waiverRows')
+   const count=o.waivers.filter(w=>w.signedAt).length
+   panel.append(node('summary','Waivers · '+count+' of '+o.waivers.length+' signed'))
+   for(const w of o.waivers){
+    const row=node('div','','row'),info=node('div','')
+    const when=w.signedAt?new Date(w.signedAt).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':w.entered?'Already admitted':'Awaiting signature'
+    info.append(node('strong',w.name||w.id),node('small',(w.name?w.id+' · ':'')+when))
+    row.append(info)
+    if(w.signedAt||o.status==='paid'&&!w.entered){
+     const buttonText=w.signedAt?'Download':'Copy link'
+     const control=button(buttonText,async()=>{
+      control.disabled=true
+      try{
+       const data=await api('/waiver',{ref:o.ref,id:w.id})
+       if(data.url){
+        try{await navigator.clipboard.writeText(data.url);control.textContent='Copied'}
+        catch{window.prompt('Copy this guest’s private link',data.url)}
+       }else{
+        const {downloadCopy}=await import('/waiver-copy.js?v=1')
+        downloadCopy(data)
+        if(!w.signedAt)await loadOrders()
+       }
+      }catch(e){window.alert(e.message)}
+      finally{control.disabled=false}
+     })
+     row.append(control)
+    }
+    panel.append(row)
+   }
+   list.append(panel)
+  }
  }
  if(!list.children.length)list.append(node('p',cachedOrders.length?'No matching orders.':'No orders yet.','note'))
 }

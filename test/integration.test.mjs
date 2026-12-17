@@ -16,7 +16,7 @@ function setup(){
  }}
  const site='https://staging.invalid',env={DB,PSHTX_CONTEXT:'sandbox',SANDBOX_ID:'test',SANDBOX_URL:site,SANDBOX_OWNER_PASSWORD:'TEST OWNER LOCAL ONLY 123',SANDBOX_CHECKIN_PIN:'617283',SANDBOX_SQUARE_ACCESS_TOKEN:'fake',SANDBOX_SQUARE_LOCATION_ID:'venue',SANDBOX_SQUARE_WEBHOOK_SIGNATURE_KEY:'test',SANDBOX_SQUARE_WEBHOOK_URL:site+'/api/webhook',SANDBOX_RESEND_API_KEY:'test',SANDBOX_EMAIL_FROM:'test@example.com',SANDBOX_INBOX:'owner@example.com'}
  const event={id:'fixture',title:'Test mat session',date:'2027-02-20',when:'February',venue:'Houston',state:'featured',price:4000,fee:150,limit:4,opens:'2027-01-02T10:00',closes:'2027-02-16T12:00',sessions:[{at:'10:15',duration:45,capacity:1},{at:'11:45',duration:45,capacity:4}],address:'PRIVATE PLACE',waiver:'Test consent',waiverVersion:'test-v1',accepted:true}
- const h={Authorization:'Basic '+Buffer.from('owner:'+env.SANDBOX_OWNER_PASSWORD).toString('base64'),'X-Studio':'1'}
+ const h={origin:site,Authorization:'Basic '+Buffer.from('owner:'+env.SANDBOX_OWNER_PASSWORD).toString('base64'),'X-Studio':'1'}
  let now=Date.parse('2027-02-03T16:00:00Z')
  const links=new Map(),mail=[],controls={}
  const transport=async(url,init)=>{
@@ -47,8 +47,8 @@ function setup(){
  const request=(path,data,headers=h)=>handle(new Request(site+'/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),{ip:'x'},env,null,transport,()=>now)
  const get=async(path,data)=>{const r=await request(path,data);const j=await r.json();assert.ok(r.ok,path+' '+JSON.stringify(j));return j}
  const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'555-0100'})
- const book=async(cls,qty)=>{
-  const o=await order(cls,qty)
+ const book=async(cls,qty,override={})=>{
+  const o={...await order(cls,qty),...override}
   const {url}=await reserve(await get('ticket-event'),o,(url,opts)=>request('checkout',JSON.parse(opts.body)))
   const ref=url.split('/').pop()
   const payload=links.get(ref)
@@ -336,6 +336,16 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
    assert.equal('data:image/png;base64,'+att.content,paid.qrs[i])
    assert.ok(email.html.includes('cid:'+att.content_id))
    const code=roster.find(x=>x.id===id).code
+   if(i>0){
+    const pending=await get('checkin',{pin,id:code})
+    assert.equal(pending.result,'waiver')
+    assert.equal(pending.url,paid.seats[i].url)
+    assert.ok(email.html.includes(pending.url))
+    const token=pending.url.split('#')[1]
+    const {agreement}=await get('attendee',{action:'open',token})
+    const signed=await get('attendee',{action:'sign',device:crypto.randomUUID(),token,id,agreement,name:'Another Guest',consent:true})
+    assert.equal(signed.qr,paid.qrs[i])
+   }
    assert.equal((await get('checkin',{pin,id:code})).result,'ok')
   }
  }
@@ -526,4 +536,103 @@ test('Wallet settings are opt-in and scoped to this Square environment',async()=
  f.env.SANDBOX_SQUARE_APPLE_PAY='enabled'
  const e=await f.get('ticket-event')
  assert.deepEqual(e.square,{appId:'sandbox-fixture',locationId:'venue',googlePay:true,applePay:true})
+})
+
+test('three tickets bind one buyer and two guest waivers privately and independently',async()=>{
+ const {get,open,book,request,webhook,mail,env,event,controls}=setup()
+ await open()
+ const {payment,status,ref}=await book(2,3)
+ await webhook(payment)
+ const paid=await status(),pin=env.SANDBOX_CHECKIN_PIN
+ const seats=paid.seats
+ assert.deepEqual(seats.map(x=>x.signed),[true,false,false])
+ assert.equal(new Set(seats.map(x=>x.url)).size,3)
+ const roster=async()=>(await get('checkin',{pin})).guests
+ const rows=await roster()
+ const scan=(n,extra)=>get('checkin',{pin,id:rows[n].code,...extra})
+ const guest=data=>get('attendee',data)
+ const token=seats[1].url.split('#')[1],token3=seats[2].url.split('#')[1]
+ assert.ok(mail[0].html.includes(seats[1].url)&&mail[0].html.includes(seats[2].url))
+ assert.equal((await scan(1,{verified:true})).result,'waiver')
+ assert.equal((await scan(0)).result,'ok')
+ assert.deepEqual((await roster()).map(g=>g.in),[true,false,false])
+ const page=await guest({token,action:'open'})
+ assert.equal(page.waiver,event.waiver)
+ assert.equal(page.id,paid.ids[1])
+ assert.equal(page.signed,false)
+ assert.doesNotMatch(JSON.stringify(page),/PRIVATE PLACE|Test Buyer|@|PS2\.|qr|555-0100/)
+ const input={action:'sign',token,device:crypto.randomUUID(),agreement:page.agreement,id:page.id,name:'Amelia Guest',consent:true}
+ for(const invalid of [{id:paid.ids[2]},{agreement:'old'},{name:' '},{name:'Bad\nname'},{name:'9'},{consent:false},{consent:'yes'},{device:''},{token:token.replace('.1.','.2.')}]){
+  assert.ok(!(await request('attendee',{...input,...invalid})).ok)
+ }
+ assert.equal((await request('attendee',input,{origin:'https://unrelated.invalid',Authorization:'Basic '+Buffer.from('owner:'+env.SANDBOX_OWNER_PASSWORD).toString('base64')})).status,403)
+ assert.equal((await scan(1)).result,'waiver')
+ // Future edits must not change the agreement the purchaser booked under.
+ await get('admin/event',{revision:1,event:{...event,waiver:'New terms',waiverVersion:'v2'}})
+ const signed=await guest(input)
+ assert.equal(signed.qr,paid.qrs[1])
+ assert.equal(signed.address,event.address)
+ assert.equal(signed.canDownload,true)
+ assert.deepEqual(await guest(input),signed)
+ const guestCopy=await guest({...input,action:'copy'})
+ assert.equal(guestCopy.id,paid.ids[1])
+ assert.equal(Buffer.from(guestCopy.pdf,'base64').subarray(0,5).toString(),'%PDF-')
+ const holder=await guest({token,action:'open'})
+ assert.equal(holder.canDownload,false)
+ assert.doesNotMatch(JSON.stringify(holder),/Amelia|Test Buyer|555-0100|device|proofHash/)
+ assert.equal((await request('attendee',{...input,action:'copy',device:crypto.randomUUID()})).status,403)
+ assert.equal((await request('attendee',{...input,name:'Other Guest'})).status,409)
+ assert.equal((await scan(1,{waiverOnly:true})).result,'signed')
+ assert.equal((await roster())[1].in,false)
+ assert.equal((await scan(1)).name,'Amelia Guest')
+ assert.equal((await scan(1)).result,'already')
+ assert.equal((await scan(1,{undo:true})).result,'undone')
+ assert.equal((await scan(1)).result,'ok')
+ const last=await guest({token:token3,action:'open'})
+ assert.equal(last.waiver,event.waiver)
+ assert.equal((await scan(2)).result,'waiver')
+ const race=await Promise.all(['Lee Guest','Jess Guest'].map(name=>request('attendee',{...input,id:last.id,token:token3,name,device:crypto.randomUUID()})))
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+ const winner=race[0].ok?'Lee Guest':'Jess Guest'
+ assert.deepEqual((await roster()).map(g=>g.name),['Test Buyer','Amelia Guest',winner])
+ assert.deepEqual((await status()).seats.map(g=>g.signed),[true,true,true])
+ assert.equal((await scan(2)).result,'ok')
+ await webhook(payment)
+ assert.equal(mail.length,1)
+ const waivers=(await get('admin/orders')).orders[0].waivers
+ assert.deepEqual(waivers.map(s=>s.id),paid.ids)
+ assert.deepEqual(waivers.map(s=>s.name),['Test Buyer','Amelia Guest',winner])
+ assert.ok(waivers.every(s=>s.signedAt))
+ assert.equal((await get('admin/waiver',{ref,id:page.id})).id,page.id)
+ assert.equal((await request('admin/waiver',{ref,id:page.id},{})).status,401)
+ const ledger=await hostedStore(env.DB,configuration(env,env.SANDBOX_URL).store).get('meta:calendar')
+ for(const id of paid.ids)assert.equal(ledger.waiverTexts[ledger.claims[ref].signatures[id].agreement].waiver,event.waiver)
+ controls.payment={...payment,refunded_money:payment.amount_money}
+ await webhook(controls.payment,true)
+ assert.equal((await scan(0)).result,'notfound')
+ for(const action of ['open','copy','sign'])assert.equal((await request('attendee',{...input,action})).status,404)
+ assert.equal((await get('admin/waiver',{ref,id:page.id})).id,page.id)
+})
+
+test('gifts and past checkout clients never sign for the attendee',async()=>{
+ for(const attending of [false,undefined]){
+  const {get,open,book,webhook,mail,env,advance,request}=setup()
+  await open()
+  const {payment,status,ref}=await book(2,2,{attending})
+  await webhook(payment)
+  const paid=await status(),pin=env.SANDBOX_CHECKIN_PIN
+  assert.deepEqual(paid.seats.map(w=>w.signed),[false,false])
+  const {guests}=await get('checkin',{pin})
+  for(const [i,g] of guests.entries()){
+   const blocked=await get('checkin',{pin,id:g.code})
+   assert.equal(blocked.result,'waiver')
+   assert.equal(blocked.url,paid.seats[i].url)
+   assert.equal((await get('admin/waiver',{ref,id:g.id})).url,blocked.url)
+   assert.ok(mail[0].html.includes(blocked.url))
+  }
+  const token=paid.seats[0].url.split('#')[1]
+  const {id,agreement}=await get('attendee',{token,action:'open'})
+  advance(30*86400000)
+  assert.equal((await request('attendee',{action:'sign',token,id,agreement,name:'Late Guest',device:crypto.randomUUID(),consent:true})).status,409)
+ }
 })
