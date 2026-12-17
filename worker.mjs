@@ -1,3 +1,4 @@
+import {deliveryCheck} from './lib/delivery-check.mjs'
 import {preview} from './lib/preview.mjs'
 import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
@@ -71,6 +72,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    }
    if(post&&req.headers.has('cookie')&&!req.headers.has('authorization'))requireOK(req.headers.get('origin')===url.origin,403)
   }
+  if(p==='/delivery-check'&&cfg.live)return await deliveryCheck(req,cfg,store,transport,now)
   if(post&&p==='/api/visit'){
    requireOK(req.headers.get('origin')===url.origin,403)
    const d=await body(req,256)
