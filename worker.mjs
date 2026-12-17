@@ -79,6 +79,9 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   }
   if(p==='/api/ideas'||p==='/api/admin/ideas'||p.startsWith('/api/admin/ideas/'))return await ideaApi(req,env,p)
   if(p==='/admin'||p.startsWith('/api/admin')){
+   if(p==='/admin'&&get&&url.searchParams.get('next')==='checkin'){
+    return new Response(null,{status:303,headers:{Location:'/checkin#studio','Cache-Control':'private,no-store'}})
+   }
    if(p==='/admin'&&get)return new Response(adminHTML,{headers:{'Content-Type':'text/html;charset=utf-8','Cache-Control':'private,no-store','X-Robots-Tag':'noindex'}})
    if(get&&p==='/api/admin'){
     const list=await store.list({prefix:'app:'})
@@ -89,6 +92,12 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    requireOK(post&&req.headers.get('x-studio')==='1',403)
    const d=await body(req)
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
+   if(p==='/api/admin/checkin'){
+    // Use the same admission ledger as the door PIN. Only an authenticated
+    // same-origin dashboard request can enter here, never a client role flag.
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
+    return json(await core.checkin(d))
+   }
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
    if(p==='/api/admin/orders')return json(await core.reconcile(d.ref))
    if(p==='/api/admin/square-guests')return json(await core.squareGuests(d))
