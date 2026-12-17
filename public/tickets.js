@@ -50,7 +50,7 @@ function label(title,when,place){
  if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
  if(night){
   $('title').className=''
-  $('title').innerHTML='Candlelight <em>with a View</em>'
+  $('title').innerHTML='<strong class="groove"><b>Pilates</b> <b><small>&amp;</small> R&amp;B</b></strong><em>Candlelight with a View</em>'
   when=new Date(event.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
  }else if(title==='Galentine and Mimosas'){
   $('title').className=''
