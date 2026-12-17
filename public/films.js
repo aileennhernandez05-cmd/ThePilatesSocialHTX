@@ -5,6 +5,7 @@
  if(stage){
   const toggle=stage.querySelector('button')
   const cache=new Map()
+  const clips=document.body.hasAttribute('data-tour')?'/tour/december/':'/december/'
   let current,manual=false
   function label(){
    const paused=!current||current.paused
@@ -28,10 +29,10 @@
     if(!cache.has(clip)){
      const v=document.createElement('video')
      v.dataset.clip=clip
-     v.dataset.file='/december/'+clip+'.mp4'
+     v.dataset.file=clips+clip+'.mp4'
      v.muted=v.defaultMuted=v.playsInline=v.loop=true
      v.preload='none'
-     v.poster='/december/'+clip+'.webp'
+     v.poster=clips+clip+'.webp'
      v.setAttribute('aria-label',clip==='class'?'Mat class at the December Social':'Group warm-up and local vendor tables')
      v.onplaying=v.onpause=label
      cache.set(clip,v)

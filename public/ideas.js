@@ -1,6 +1,7 @@
 import {ticketSound} from './ticket-sound.js'
 const cue=ticketSound(document.createElement('button'))
 const $=s=>document.querySelector(s)
+const preview=document.body.hasAttribute('data-tour')
 const form=$('#sendIdea'),dialog=$('#composeIdea'),paper=$('#ideas .notelet'),box=$('#ideas .boxArt')
 const submit=$('#postIdea'),start=$('#newIdea'),message=$('#ideaError')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
@@ -31,7 +32,7 @@ async function deliver(d){
  const text='It’s in the box, '+first+'!'
  $('#ideaThanks').textContent=text
  $('#ideaLine').textContent=text+' Thank you for helping shape our next Social.'
- $('#ideaHint').textContent=d.permission?'Your note is eligible for a feature.':'Your note is private to the hosts.'
+ $('#ideaHint').textContent=preview?'Preview only · Your note was not sent.':d.permission?'Your note is eligible for a feature.':'Your note is private to the hosts.'
  start.textContent='Write another note'
  form.reset()
  await motion($('.ideaAction'),[{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],480)
@@ -50,6 +51,7 @@ form.onsubmit=async e=>{
  message.hidden=true
  for(const el of form.elements)el.disabled=true
  try{
+  if(preview){await deliver(d);return}
   const res=await fetch('/api/ideas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d),signal:AbortSignal.timeout(12000)})
   if(!res.ok||!(await res.json()).received)throw Error(res.status)
   await deliver(d)
@@ -79,4 +81,4 @@ async function featured(){
  $('#moreNotes').hidden=features.length===1
  $('#moreNotes').onclick=show
 }
-featured().catch(()=>{})
+if(!preview)featured().catch(()=>{})

@@ -1,5 +1,8 @@
 const $=s=>document.querySelector(s)
 const info=$('#details')
+const tourMode=document.body.hasAttribute('data-tour')
+const january=document.body.hasAttribute('data-january')
+if(january&&'scrollRestoration' in history)history.scrollRestoration='manual'
 let eventName='Candlelight with a View',eventWhen='January 22 · 7 PM'
 let candlelight=document.body.classList.contains('night')
 function theme(){
@@ -34,7 +37,7 @@ $('#copy').onclick=async()=>{
  catch{field.hidden=false;field.focus();field.select();$('#copy').textContent='Copy the selected link above'}
 }
 document.querySelectorAll('.invite,#share').forEach(b=>b.onclick=invite)
-const tickets=()=>location.assign('/tickets')
+const tickets=()=>location.assign(tourMode?'/tour/tickets':'/tickets')
 for(const box of [sharing,info]){
  box.addEventListener('click',e=>{
   if(e.target!==box)return
@@ -79,7 +82,8 @@ let inView=true
 function schedule(){
  clearTimeout(timer)
  if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
- timer=setTimeout(()=>step(1),slide===0?3600:teaser()?2650:2150)
+ const dwell=january?(slide===0?12000:teaser()?5100:3600):(slide===0?3600:teaser()?2650:2150)
+ timer=setTimeout(()=>step(1),dwell)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -222,9 +226,9 @@ $('#pass').onclick=()=>{love.close();tickets()}
 letter.onclick=()=>{love.close();go(1)}
 document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>{if(location.hash===link.hash)window.scrollTo({top:0,behavior:motion.matches?'smooth':'instant'})}))
 new IntersectionObserver(([entry])=>{
- inView=entry.intersectionRatio>=.35
+ inView=entry.intersectionRatio>=(january ? .95:.35)
  schedule()
-},{threshold:.35}).observe(stage)
+},{threshold:january ? .95 : .35}).observe(stage)
 for(const box of [love,drawer]){
  box.addEventListener('click',e=>{
   const r=box.getBoundingClientRect()
@@ -304,5 +308,9 @@ function configure(e){
  $('#love').setAttribute('aria-label',eventName+' invitation')
 }
 const refreshSocial=()=>fetch('/api/event',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(e=>{if(e)configure(e)}).catch(()=>{})
-refreshSocial()
-addEventListener('pageshow',e=>{if(e.persisted)refreshSocial()})
+if(tourMode){
+ $('#sharing input').value=location.origin+'/tour/tickets'
+}else{
+ refreshSocial()
+ addEventListener('pageshow',e=>{if(e.persisted)refreshSocial()})
+}

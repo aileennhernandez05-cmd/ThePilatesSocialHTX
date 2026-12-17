@@ -125,6 +125,7 @@
  const winter=document.querySelector('#winter'),bells=winter.querySelector('.bells')
  const Context=window.AudioContext||window.webkitAudioContext
  if(!Context||!window.IntersectionObserver){bells.disabled=true;return}
+ const staged=document.body.hasAttribute('data-january')
  let ctx,clip,source,gain,inside=false,played=false,last=-Infinity,attempt=0
  function fade(){
   attempt++
@@ -137,7 +138,7 @@
  async function play(manual){
   if(!manual&&(!inside||played||performance.now()-last<2400))return
   const current=++attempt
-  clip??=fetch('/sleigh.mp3').then(r=>{
+  clip??=fetch(document.body.hasAttribute('data-tour')?'/tour/sleigh.mp3':'/sleigh.mp3').then(r=>{
    if(!r.ok)throw Error()
    return r.arrayBuffer()
   }).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{clip=null;return null})
@@ -167,10 +168,12 @@
  for(const type of ['touchend','click','keydown','pointerdown'])addEventListener(type,e=>{
   if(!e.target.closest?.('.bells,#watch'))unlock()
  },{passive:true})
+ // Wait for the closing notes of January on the staging reel.
+ const enter=staged ? .9 : .35,leave=staged ? .65 : .08
  new IntersectionObserver(([entry])=>{
-  if(entry.intersectionRatio>=.35){inside=true;if(ctx)unlock()}
-  if(entry.intersectionRatio<.08){inside=false;played=false;fade()}
- },{threshold:[0,.08,.35]}).observe(winter.querySelector('.season'))
+  if(entry.intersectionRatio>=enter){inside=true;if(ctx)unlock()}
+  if(entry.intersectionRatio<leave){inside=false;played=false;fade()}
+ },{threshold:[0,leave,enter]}).observe(winter.querySelector('.season'))
  document.addEventListener('visibilitychange',()=>{if(document.hidden)fade()})
  document.querySelector('#watch').addEventListener('click',fade)
  addEventListener('pagehide',fade)

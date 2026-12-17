@@ -4,6 +4,7 @@
  box.querySelector('.close').onclick=()=>box.close()
  form.onsubmit=async e=>{
   e.preventDefault()
+  if(document.body.hasAttribute('data-tour')){form.reset();form.hidden=true;status.textContent='Preview only · Your application was not sent.';return}
   form.querySelector('button').disabled=true
   status.textContent='Sending…'
   try{

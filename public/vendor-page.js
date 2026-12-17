@@ -1,5 +1,6 @@
 const $=id=>document.getElementById(id)
-const code=location.hash.slice(1)
+const preview=document.body.hasAttribute('data-tour')
+const code=preview?'':location.hash.slice(1)
 const statusLine=$('response')
 if(code){
  $('intro').hidden=true
@@ -15,6 +16,7 @@ if(code){
  }
  $('pitch').onsubmit=async e=>{
   e.preventDefault()
+  if(preview){$('pitch').reset();$('pitch').hidden=true;statusLine.textContent='Preview only · Your application was not sent.';return}
   const submit=$('pitch').querySelector('button')
   submit.disabled=true
   try{

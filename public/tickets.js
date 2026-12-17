@@ -4,7 +4,8 @@ import {buildOrder,reserve} from './ticketing.js?v=sign1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
-const preview=document.body.hasAttribute('data-preview')
+const tour=document.body.hasAttribute('data-tour')
+const preview=tour||document.body.hasAttribute('data-preview')
 const query=new URLSearchParams(location.search)
 // One random visit per page load, never persisted in cookies or browser storage.
 const visit=navigator.globalPrivacyControl||navigator.doNotTrack==='1'?null:crypto.randomUUID()
@@ -47,7 +48,7 @@ function label(title,when,place){
  document.body.classList.toggle('byNight',night)
  $('format').textContent='Mat Pilates'
  $('glass').hidden=title!=='Galentine and Mimosas'
- if(!$('glass').hidden)document.querySelector('.toast').src='/toast.webp'
+ if(!$('glass').hidden)document.querySelector('.toast').src=tour?'/tour/toast.webp':'/toast.webp'
  if(night){
   $('title').className=''
   $('title').innerHTML='<strong class="groove"><b>Pilates</b> <b><small>&amp;</small> R&amp;B</b></strong><em>Candlelight with a View</em>'
@@ -321,7 +322,7 @@ form.onsubmit=async e=>{
    for(let i=1;i<=qty;i++){
     const figure=document.createElement('figure')
     const img=new Image(),caption=document.createElement('figcaption')
-    img.src='/ps.svg';img.alt='Sample pass';img.style.width='72px'
+    img.src=tour?'/tour/ps.svg':'/ps.svg';img.alt='Sample pass';img.style.width='72px'
     caption.textContent='SAMPLE '+i+' OF '+qty+' · NO ENTRY'
     figure.append(img,caption);$('qrList').append(figure)
    }
@@ -409,7 +410,7 @@ async function status(){
  }
 }
 async function share(){
- const url=location.origin+(preview?'/tickets/preview':'/tickets'),title=event?.title||'The Pilates Social HTX'
+ const url=location.origin+(tour?'/tour/tickets':preview?'/tickets/preview':'/tickets'),title=event?.title||'The Pilates Social HTX'
  try{
   if(navigator.share)await navigator.share({title,text:preview?'Checkout preview only. No booking.':event?.candlelight?'Candlelight Pilates at Forme HTX on January 22 at 7 PM. Come with me?':`Join me for ${title} in Houston? Bring your own mat if you have one. If not, we have a few you can borrow.`,url})
   else{

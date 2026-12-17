@@ -1,0 +1,87 @@
+/* Keep the art and controls in the visible viewport. The backing paper
+   extends under Safari's retractable bars even during a toolbar resize. */
+:root{--live-height:100vh}
+@supports (height:100dvh){:root{--live-height:100dvh}}
+html:has(body.night),body.night{background-color:var(--butter)}
+body[data-page="0"] main .heroCanvas{
+ min-height:var(--live-height);
+ min-height:max(100lvh,var(--live-height),var(--visible-height,0px));
+}
+body[data-page="0"] main #event{
+ height:var(--live-height);
+ height:max(var(--live-height),var(--visible-height,0px));
+}
+body.night[data-page="0"] main .heroCanvas{background-color:var(--butter)}
+body.night #nightCopy div{bottom:calc(8svh + env(safe-area-inset-bottom))}
+body.night #sky{background-color:var(--butter)}
+.duo{position:absolute;left:73%;top:45%;transform:translate(-50%,-50%);width:min(49vw,72svh);aspect-ratio:1.55;overflow:hidden;border-bottom:1px solid #8b2339}
+.duo:before,.duo:after{content:'';position:absolute;inset:0;background:url(mix-duo.webp) no-repeat;background-size:144% auto;background-position:-14% 50%}
+.duo:after{background-position:88% 50%;clip-path:inset(0 0 0 40%)}
+.duo:before{clip-path:inset(0 23% 0 0)}
+
+@media(max-aspect-ratio:11/10){
+ .duo{left:50%;top:auto;bottom:calc(19svh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(95vw,54svh)}
+ body.night #nightCopy{padding-top:max(calc(84px + env(safe-area-inset-top)),12svh)}
+ body.night #nightCopy h2{font-size:min(22vw,10.6svh)}
+ body.night[data-page="3"] .duo{width:min(88vw,48svh);bottom:calc(22svh + env(safe-area-inset-bottom))}
+}
+@media(max-height:710px) and (orientation:portrait){
+ body.night #nightCopy div{bottom:calc(9svh + env(safe-area-inset-bottom))}
+ .duo{width:min(92vw,49svh);bottom:calc(21svh + env(safe-area-inset-bottom))}
+}
+@media(max-height:620px) and (orientation:portrait){
+ body.night #nightCopy h2{font-size:9.2svh}
+ .duo,body.night[data-page="3"] .duo{width:43svh;bottom:calc(23svh + env(safe-area-inset-bottom))}
+}
+@media(max-aspect-ratio:1/2){body.night .duo{aspect-ratio:1.32} .duo:before,.duo:after{background-size:166% auto;background-position:0 50%}.duo:after{background-position:90% 50%;clip-path:inset(0 0 0 45%)}}
+@media(prefers-reduced-motion:no-preference){
+.night{--arrive:cubic-bezier(.2,.72,.18,1)}
+.night header{animation:topIn .8s var(--arrive) backwards}
+.night .groove b{animation:inkLift 1.04s .06s var(--arrive) backwards}
+.night .groove b+b{animation-delay:.21s}
+.night .groove:before,.night .groove:after{animation:shineIn .74s .59s var(--arrive) backwards,glint 3.6s 1.32s ease-in-out infinite alternate-reverse}
+.night .groove:after{animation-delay:.38s,1.11s}
+.night #nightCopy em,.night #nightCopy time,.night #nightCopy div{animation:noteIn .82s .42s var(--arrive) backwards}
+.night #nightCopy time{animation-delay:.52s}
+.night #nightCopy div{animation-delay:.86s}
+.night #sky:after{content:'';position:absolute;inset:0;background:var(--butter);animation:paperLift .95s .25s ease-in-out both;pointer-events:none}
+@keyframes paperLift{to{opacity:0}}
+@keyframes topIn{from{translate:0 -9px;opacity:0}}
+@keyframes inkLift{from{translate:-.09em .23em;opacity:0;clip-path:inset(-30% 105% -40% -20%)}to{translate:0 0;opacity:1;clip-path:inset(-30% -20% -40% -20%)}}
+@keyframes noteIn{from{opacity:0;translate:0 12px}}
+@keyframes shineIn{from{scale:.1;rotate:-36deg;opacity:0}to{scale:1;rotate:0deg;opacity:1}}
+}
+#event #switch{position:absolute;z-index:6;bottom:calc(1.6svh + env(safe-area-inset-bottom));display:none;justify-content:center;width:100%;gap:4px}
+#switch button{border:none;cursor:pointer;display:flex;align-items:center;min-height:44px;padding:0 10px;background:none;color:#77132a;font:500 11px Text;letter-spacing:.12em;text-transform:uppercase;opacity:.65;transition:opacity .35s}
+#switch button[aria-pressed=true]{opacity:1}
+#switch button:before{content:'';border-radius:50%;width:6px;height:6px;box-shadow:0 0 0 1px currentColor;margin-right:9px}
+#switch button[aria-pressed=true]:before{background:currentColor}
+
+body.night[data-page="0"] #event #switch,body[data-page="0"] #event.teaser #switch{display:flex}
+#listen{display:grid;place-items:center;width:44px;height:44px;color:inherit;background:none;border:0;cursor:pointer}
+header nav:has(#listen:not([hidden])){gap:clamp(8px,1.55vw,25px)}
+@media(max-width:1080px){header nav:has(#listen:not([hidden])) .access{display:none}}
+@media(min-width:1081px) and (max-width:1250px){
+ header nav:has(#listen:not([hidden])){gap:8px}
+ header nav a,header .access{letter-spacing:.06em}
+}
+#listen svg{width:20px;height:20px}
+#listen[aria-pressed=true] svg{display:none}
+#listen[aria-pressed=true]::before{content:'';width:12px;height:16px;border-inline:4px solid;box-sizing:border-box}
+#listen[aria-busy=true]::before{border:2px solid;border-right-color:transparent;width:17px;height:17px;border-radius:50%;animation:mixLoad 1s linear infinite}
+@keyframes mixLoad{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){#listen[aria-busy=true]::before{animation:none}}
+
+#listen[aria-busy=true] svg{display:none}
+@media(max-height:510px) and (orientation:landscape){
+ body.night[data-page="0"] main #event{min-height:345px}
+ body.night #nightCopy{padding-top:0;justify-content:flex-start;top:18%}
+ body.night #nightCopy h2{font-size:12svh}
+ body.night #nightCopy div{bottom:calc(12svh + env(safe-area-inset-bottom))}
+ .duo{top:52%;width:min(47vw,75svh)}
+ #event #switch{bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:350px){
+ #switch button{font-size:10px;padding-inline:6px}
+ body.night #nightCopy div{bottom:calc(10svh + env(safe-area-inset-bottom))}
+}
