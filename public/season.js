@@ -119,60 +119,42 @@
  window.addEventListener('hashchange',()=>{if(album.open)album.close()})
 })()
 
-// A loose pair of sleigh-bell shakes. Each pellet bounces against a shell
-// with its own split, inharmonic modes. No audio download or autoplay loop.
+// Edited CC0 recordings from Versilian Community Sample Library, Sleigh Bells:
+// sleighbell2_shake1.wav and Sleighbells_Hit_rr1_Mid.wav (github.com/sgossner/VCSL).
 ;(()=>{
  const winter=document.querySelector('#winter'),bells=winter.querySelector('.bells')
  const Context=window.AudioContext||window.webkitAudioContext
- const ring=document.querySelector('#ringBells')
- if(!Context||!window.IntersectionObserver){ring.hidden=true;bells.disabled=true;return}
- let ctx,buffer,source,gain,inside=false,played=false,last=-Infinity
- function sleigh(){
-  const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*1.65),rate),out=b.getChannelData(0)
-  let seed=1122
-  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-  for(const [beat,force] of [[.015,.86],[.167,.49],[.42,1],[.605,.43]]){
-   for(const pitch of [1264,1638,2083,2370,2835]){
-    let at=beat+rand()*.062
-    for(let hit=0;hit<4;hit++){
-     const volume=force*(.52+rand()*.48)*.55**hit
-     const start=Math.floor(at*rate)
-     for(const [ratio,level,decay] of [[1,1,.114],[1.019,.58,.092],[1.63,.64,.076],[2.24,.37,.046],[3.16,.18,.032]]){
-      const hz=pitch*ratio
-      if(hz>rate*.46)continue
-      const w=2*Math.PI*hz/rate,tail=Math.exp(-1/(rate*decay))
-      const a=2*Math.cos(w)*tail,r=tail*tail
-      let x=0,y=volume*level*Math.sin(w)
-      for(let i=start,n=Math.min(out.length,start+Math.ceil(rate*decay*7));i<n;i++){
-       out[i]+=x
-       const next=a*x-r*y
-       y=x;x=next
-      }
-     }
-     for(let i=0;i<rate*.008;i++)out[start+i]+=(rand()-.5)*volume*Math.exp(-i/(rate*.0018))
-     at+=.009+rand()*.025
-    }
-   }
-  }
-  let peak=0
-  for(const x of out)peak=Math.max(peak,Math.abs(x))
-  for(let i=0;i<out.length;i++)out[i]=.85*Math.tanh(1.85*out[i]/peak)
-  return b
+ if(!Context||!window.IntersectionObserver){bells.disabled=true;return}
+ let ctx,clip,source,gain,inside=false,played=false,last=-Infinity,attempt=0
+ function fade(){
+  attempt++
+  if(!source)return
+  const t=ctx.currentTime
+  gain.gain.setTargetAtTime(0,t,.024)
+  source.stop(t+.12)
+  source=null
  }
- function play(manual=false){
-  if((!manual&&(!inside||played))||ctx?.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
-  played=true
-  if(!manual&&performance.now()-last<2200)return
+ async function play(manual){
+  if(!manual&&(!inside||played||performance.now()-last<2400))return
+  const current=++attempt
+  clip??=fetch('/sleigh.mp3').then(r=>{
+   if(!r.ok)throw Error()
+   return r.arrayBuffer()
+  }).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{clip=null;return null})
+  const buffer=await clip
+  if(!buffer||current!==attempt||ctx.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
+  if(!manual&&(!inside||played))return
   fade()
+  played=true
   last=performance.now()
-  buffer??=sleigh()
   source=ctx.createBufferSource()
   gain=ctx.createGain()
+  gain.gain.value=1.85
   source.buffer=buffer
   source.connect(gain).connect(ctx.destination)
   source.start()
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-   bells.querySelector('img').animate([{rotate:'0deg'},{rotate:'-8deg',offset:.12},{rotate:'7deg',offset:.26},{rotate:'-10deg',offset:.51},{rotate:'5deg',offset:.7},{rotate:'0deg'}],{duration:840,easing:'ease-in-out'})
+   bells.querySelector('img').animate([0,-7,6,-5,5,-3,2,0].map(angle=>({rotate:angle+'deg'})),{duration:1490,easing:'ease-in-out'})
  }
  function unlock(manual=false){
   try{
@@ -181,17 +163,9 @@
    else ctx.resume().then(()=>play(manual)).catch(()=>{})
   }catch{}
  }
- function fade(){
-  if(!source)return
-  const t=ctx.currentTime
-  gain.gain.setTargetAtTime(0,t,.024)
-  source.stop(t+.12)
-  source=null
- }
- for(const el of [bells,ring])el.addEventListener('click',()=>unlock(true))
+ bells.addEventListener('click',()=>unlock(true))
  for(const type of ['touchend','click','keydown','pointerdown'])addEventListener(type,e=>{
-  if(e.target.closest?.('.bells,#ringBells,#watch'))return
-  unlock()
+  if(!e.target.closest?.('.bells,#watch'))unlock()
  },{passive:true})
  new IntersectionObserver(([entry])=>{
   if(entry.intersectionRatio>=.35){inside=true;if(ctx)unlock()}

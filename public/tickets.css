@@ -344,6 +344,8 @@ body:has(#details:not([hidden])) #share{visibility:hidden}
 #contact{display:grid;gap:19px}
 #guest #contact label{margin:0;font-size:13px;color:var(--text)}
 #guest #contact input:not([type=checkbox]){padding:7px 0 10px}
+#signer{font:italic 25px/1.2 Georgia,serif;overflow-wrap:anywhere;color:var(--ink);margin:18px 0 10px}
+#signer:empty{display:none}
 #contact .terms{padding-top:5px}
 #termsTitle{font:400 24px/1.2 House;letter-spacing:-.025em;color:var(--ink)}
 #contact #waiver{font-size:14px;line-height:1.55;color:var(--text);margin:9px 0 6px}
