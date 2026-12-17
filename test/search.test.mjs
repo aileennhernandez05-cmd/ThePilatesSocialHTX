@@ -84,7 +84,7 @@ test('contact, host identity and recap photos use the same public sources across
  const md=await (await load('/contact.md')).text()
  for(const copy of [md,contact]){
   assert.match(copy,/@thepilatessocialhtx/)
-  assert.match(copy,/Aileen and Annalie/)
+  assert.match(copy,/Aileen and Analie/)
   assert.doesNotMatch(copy,/gmail\.com|\$25/)
  }
  assert.match(contact,/ContactPage/)
