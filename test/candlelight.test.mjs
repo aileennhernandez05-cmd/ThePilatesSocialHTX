@@ -13,6 +13,10 @@ test('January leads the calendar, with direct ticket links and no online ticket 
  assert.ok(!e.dm)
  assert.equal(e.start,'19:00')
  assert.equal(e.date,'2027-01-22')
+ assert.equal(e.title,'Pilates & R&B')
+ for(const view of [decorate(home,'/',true,e),guide('/events',e),pageMarkdown('/',e,true),readFileSync('public/tickets.html','utf8'),readFileSync('public/tickets.js','utf8'),readFileSync('public/app.js','utf8')]){
+  assert.doesNotMatch(view,/with a view|midnight pilates|candlelight pilates/i)
+ }
  for(const key of ['price','fee','address','sessions','capacity'])assert.ok(!(key in e))
  const admin=await calendar(store,cfg,start-1)
  assert.equal(admin.events[1].id,'galentine')
@@ -23,7 +27,7 @@ test('January leads the calendar, with direct ticket links and no online ticket 
  assert.match(guide('/events',e),/2027-01-22T19:00:00-06:00/)
  assert.match(pageMarkdown('/',e,true),/View tickets.*pilatessocialhtx\.com\/tickets/)
 })
-test('Houston start time retires Candlelight and preserves owner calendar overrides',async()=>{
+test('Houston start time retires Pilates & R&B and preserves owner calendar overrides',async()=>{
  const e=await publicEvent(store,cfg,start)
  assert.equal(e.window,'ended')
  assert.ok(!e.dm)
@@ -32,5 +36,5 @@ test('Houston start time retires Candlelight and preserves owner calendar overri
  const saved={...events[1],state:'featured'}
  const override=await publicEvent({get:async()=>({events:[saved],revision:9})},cfg,start-1)
  assert.equal(override.id,'galentine')
- assert.doesNotMatch(decorate(home,'/',true,override),/Candlelight|January 22|ig.me\/m/)
+ assert.doesNotMatch(decorate(home,'/',true,override),/Candlelight|Pilates &amp; R&amp;B|January 22|ig.me\/m/)
 })

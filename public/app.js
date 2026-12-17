@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s)
 const info=$('#details')
 const january=document.body.hasAttribute('data-january')&&document.body.classList.contains('night')
 if(january&&'scrollRestoration' in history)history.scrollRestoration='manual'
-let eventName='Candlelight with a View',eventWhen='January 22 · 7 PM'
+let eventName='Pilates & R&B',eventWhen='January 22 · 7 PM'
 let candlelight=document.body.classList.contains('night')
 function theme(){
  const show=candlelight&&slide===0&&(position===0||position===3)
@@ -313,7 +313,7 @@ function configure(e){
  if(e.mode==='live'&&e.window==='open'){
   $('#details details:nth-of-type(4) p').textContent='Choose a class on the tickets page to check availability.'
  }
- $('#sharing p').textContent=candlelight?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
+ $('#sharing p').textContent=candlelight?eventName+' at Forme HTX, January 22 at 7 PM. Want to join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
  $('.card b').textContent=eventName
  $('.card b').style.fontSize=Math.max(5,Math.min(9,200/eventName.length))+'cqw'
  $('#inviteDetails').textContent=candlelight?classTime+'\nMat Pilates · '+classVenue:'Mat Pilates · '+line

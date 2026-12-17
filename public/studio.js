@@ -206,7 +206,7 @@ async function findGuests(cursor){
    card.onsubmit=async ev=>{
     ev.preventDefault()
     if(submit.disabled||!input.value.trim())return
-    if(sale.legacy&&!confirm('Confirm this older listing was for Candlelight with a View on January 22 at 7 PM. Only add it if the receipt and class match.'))return
+    if(sale.legacy&&!confirm('Confirm this listing was for Pilates & R&B on January 22 at 7 PM. Only add it if the receipt and class match.'))return
     submit.disabled=true
     try{
      const {review}=await api('/square-guests',{action:'add',confirmEvent:!!sale.legacy,payment:sale.payment,qty:sale.qty,total:sale.total,review:sale.review,name:input.value.trim()})
@@ -217,7 +217,7 @@ async function findGuests(cursor){
     }catch(e){error.textContent=e.message;submit.disabled=false}
    }
   }
-  message.textContent=box.children.length?'Add only January 22 purchases from the old link. No charge or email.':'No new Candlelight matches on this page. Compare with the original Square guest list.'
+  message.textContent=box.children.length?'Add only January 22 purchases from the old link. No charge or email.':'No new Pilates & R&B matches on this page. Compare with the original Square guest list.'
   if(result.cursor){
    const more=button('See older sales',()=>findGuests(result.cursor))
    more.id='moreGuests';box.append(more)

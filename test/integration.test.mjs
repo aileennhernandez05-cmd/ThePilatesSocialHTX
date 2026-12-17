@@ -286,7 +286,7 @@ test('prelaunch isolates credentials, owner actions and closed sales even with l
  }
 })
 
-test('Candlelight one and two ticket checkout, signed settlement, email and QR admission',async()=>{
+test('Pilates & R&B one and two ticket checkout, signed settlement, email and QR admission',async()=>{
  const {get,book,order,request,advance,mail,webhook,links,env}=setup()
  env.SANDBOX_EMAIL_FROM='Midnight Pilates <test@example.com>'
  env.ASSETS={fetch:async()=>new Response(readFileSync("public/forme-night.jpg"),{headers:{"content-type":"image/jpeg"}})}
@@ -317,8 +317,11 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
   assert.doesNotMatch(JSON.stringify(paid),/PRIVATE FIXTURE/)
   const email=mail.at(-1)
   assert.equal(email.from,'The Pilates Social HTX <test@example.com>')
-  assert.match(email.subject,/Pilates & R&B · Candlelight with a View/)
-  assert.doesNotMatch(email.subject+email.html+email.text,/Midnight Pilates/i)
+  assert.equal(paid.title,'Pilates & R&B')
+  assert.match(payload.order.line_items[0].name,/^Pilates & R&B · 2027-01-22/)
+  assert.equal(email.subject,'[Sandbox] Pilates & R&B · Your '+(qty===1?'Ticket & Waiver':'Tickets & Waivers'))
+  assert.match(email.html,/<h1[^>]*>Pilates &amp; R&amp;B<\/h1>/)
+  assert.doesNotMatch(email.subject+email.html+email.text,/Midnight Pilates|Candlelight/i)
   assert.match(email.text,/Liability Waiver/)
   assert.ok(email.html.indexOf('Liability Waiver')<email.html.indexOf('cid:qr0'))
   assert.ok(email.text.includes(event.waiver))
@@ -777,4 +780,44 @@ test('Gift confirmation separates the purchase record from signatures and preser
  assert.doesNotMatch(receipt.html,/<Guest>/)
  assert.equal(receipt.attachments.at(-1).filename,'Pilates-Social-Waiver.txt')
  assert.match(Buffer.from(receipt.attachments.at(-1).content,'base64').toString(),/梅 <Guest>/)
+})
+
+test('Saved January events, resends, attendee links and waiver PDFs honor the new event name',async()=>{
+ const {get,env,advance,book,webhook,mail}=setup()
+ const {PDFDocument}=await import('pdf-lib')
+ advance(Date.parse('2027-01-01T15:00Z')-Date.parse('2027-02-03T16:00Z'))
+ const event=(await get('admin')).events[0]
+ event.sessions[0].capacity=4
+ Object.assign(event,{address:'Private fixture',opens:'2026-12-16T00:00',closes:'2027-01-22T19:00',accepted:true})
+ await get('admin/event',{revision:0,event})
+ const store=hostedStore(env.DB,configuration(env,env.SANDBOX_URL).store)
+ async function legacyRecord(update){
+  const {data,etag}=await store.getWithMetadata('meta:calendar')
+  update(data)
+  assert.ok((await store.setJSON('meta:calendar',data,{onlyIfMatch:etag})).modified)
+ }
+ await legacyRecord(c=>c.events[0].title='Candlelight with a View')
+ assert.equal((await get('admin')).events[0].title,'Pilates & R&B')
+ const listing=await get('ticket-event')
+ assert.equal(listing.title,'Pilates & R&B')
+ assert.equal(listing.candlelight,true)
+ const {ref,payment,status,payload}=await book(1,2)
+ assert.match(payload.order.line_items[0].name,/^Pilates & R&B · /)
+ await webhook(payment)
+ const {ids,seats}=await status()
+ for(const old of ['Candlelight with a View','Midnight Pilates']){
+  await legacyRecord(c=>c.claims[ref].title=old)
+  const token=seats[1].url.split('#')[1]
+  assert.equal((await get('attendee',{action:'open',token})).title,'Pilates & R&B')
+  assert.equal((await status()).title,'Pilates & R&B')
+  assert.deepEqual((await status()).ids,ids)
+  assert.equal((await get('admin/orders')).orders[0].title,'Pilates & R&B')
+  const {pdf}=await get('admin/waiver',{ref,id:ids[0]})
+  await get('admin/tickets-email',{ref})
+  const sent=mail.at(-1)
+  assert.equal(sent.subject,'[Sandbox] Pilates & R&B · Your Tickets & Waivers')
+  assert.doesNotMatch(sent.html+sent.text,/Candlelight|Midnight/i)
+  for(const bytes of [pdf,sent.attachments.at(-1).content])
+   assert.match((await PDFDocument.load(bytes)).getSubject(),/^Pilates & R&B \//)
+ }
 })
