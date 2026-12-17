@@ -7,6 +7,87 @@ import {hostedStore,change} from './lib/store.mjs'
 import {recordVisit,configuration,verifySandbox,calendar,publicEvent,saveEvent,sold,tickets,requireOK,hash,same} from './lib/core.mjs'
 // Phone walkthrough. Only the fixed demo and its media are available without Studio credentials.
 const demoFiles=new Set(["anton.woff2", "bells.webp", "december/bloom.jpg", "december/mirror.webp", "december/mistletoe.mp4", "december/mistletoe.webp", "december/skyline.webp", "december/social.mp4", "december/socks.webp", "december/table.webp", "december/totes.webp", "december/welcome.webp", "leckerli-one.woff2", "mix-duo.webp", "ps.svg", "sans.ttf", "script.ttf", "seal.webp", "serif.ttf", "silk.webp", "toast.webp"])
+// Read-only phone review. Use the site's own templates and media, without
+// passing a session, database or payment credentials to the preview.
+const tourMedia=new Set([...demoFiles,...`
+ favicon.ico favicon-32.png apple-touch-icon.png logo.svg grain.svg houston.svg
+ style.css night.css groove.css ideas.css guest.css tickets.css january.css
+ app.js season.js depth.js films.js ideas.js vendors.js vendor-page.js january.js
+ checkout.js tickets.js ticket-motion.js ticket-sound.js ticketing.js
+ ballet.webp campaign.webp candlelight.webp class.webp forme-night.jpg friends.webp
+ hero.webp idea-box.webp mimosas.webp phone.webp portrait.webp reformer.webp
+ seated.webp social.webp stretch.webp december/class.webp december/class.mp4
+ december/together.webp december/together.mp4 invitation.wav review.wav touch.wav sleigh.mp3
+`.trim().split(/\s+/)])
+const januaryEvent={title:'Candlelight with a View',date:'2027-01-22',start:'19:00',venue:'Forme HTX',
+ candlelight:true,mode:'preview',window:'open',price:4000,fee:150,sessions:[{at:'19:00'}]}
+function januaryHome(html){
+ return html.replace('</head>','<link rel="stylesheet" href="/tour/january.css"><script defer src="/tour/january.js"></script></head>')
+  .replace('<body id="top"', '<body data-january id="top"')
+  .replace('<div class="vinyl"><i></i></div>','<div class="duo"></div>')
+  .replace('<a class="access"', '<button id="listen" hidden type="button" aria-label="Play Take Care" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M9 4L21 2V16a4 3 0 1 1-2-2.6V7l-8 1.4V18a4 3 0 1 1-2-2.6Z"/></svg></button><a class="access"')
+}
+async function tour(req,url,p,env){
+ const missing=()=>new Response(null,{status:404})
+ if(env.PSHTX_CONTEXT!=='sandbox'||req.method!=='GET')return missing()
+ const page=p.slice(5)||'/'
+ if(url.pathname!==('/tour'+page))return Response.redirect(url.origin+'/tour'+page+url.search,302)
+ const asset=(name,headers={})=>env.ASSETS.fetch(new Request(new URL('/'+name,url.origin),{headers}))
+ const protect=response=>{
+  const out=new Response(response.body,response)
+  out.headers.set('Cache-Control','private, no-store')
+  out.headers.set('Referrer-Policy','no-referrer')
+  out.headers.set('X-Robots-Tag','noindex, nofollow, noarchive')
+  out.headers.set('X-Frame-Options','DENY')
+  out.headers.set('X-Content-Type-Options','nosniff')
+  return out
+ }
+ const file=page.slice(1)
+ if(tourMedia.has(file)){
+  const range=req.headers.get('Range')
+  const res=await asset(file,range&&/\.(mp3|mp4|wav)$/.test(file)?{Range:range}:{})
+  if(!file.endsWith('.css')||!res.ok)return protect(res)
+  return protect(new Response((await res.text()).replaceAll('url(/','url(/tour/'),{headers:{'Content-Type':'text/css; charset=utf-8'}}))
+ }
+ if(page==='/january.bin'){
+  // Reuse only the encrypted clip from the already published audio test.
+  const audio=await asset('listen-preview.html')
+  if(!audio.ok)return missing()
+  const src=await audio.text(),marker="const reviewAudio='",start=src.indexOf(marker)
+  if(start<0)return missing()
+  const from=start+marker.length,end=src.indexOf("'",from)
+  if(end<=from)return missing()
+  return protect(new Response(src.slice(from,end),{headers:{'Content-Type':'text/plain'}}))
+ }
+ let html
+ if(['/contact','/about','/events','/events/mats-and-mistletoe'].includes(page)){
+  html=guide(page,page==='/events'?januaryEvent:null)
+ }else{
+  const source=new Map([['/','index.html'],['/tickets','tickets.html'],['/links','links/index.html'],['/vendors','vendor.html']]).get(page)
+  if(!source)return missing()
+  const res=await asset(source)
+  if(!res.ok)return missing()
+  html=await res.text()
+  if(page==='/tickets'){
+   html=html.replace('<body class="byNight">','<body class="byNight" data-preview>')
+    .replace('<main>','<p class="note" role="note">Preview only · No charge</p><main>')
+   if(!html.includes('data-preview'))return missing()
+  }
+  if(page==='/vendors'||page==='/')html=decorate(html,page,false,page==='/'?januaryEvent:null)
+  if(page==='/')html=januaryHome(html).replace('href="/tickets">View tickets','href="/tickets">Get tickets · $41.50')
+  if(page==='/links')html=html.replace('Mat Pilates tickets','Candlelight with a View · Jan 22 · Tickets')
+ }
+ html=html.replace('<body','<body data-tour')
+  .replace(/<link rel="alternate" type="text\/markdown"[^>]*>/g,'')
+  .replace(/(href|src|poster)="\/(?!\/|admin\b|tour\/)/g,'$1="/tour/')
+  .replaceAll('url(/','url(/tour/')
+  .replace(/(<form[^>]+id="(?:pitch|sendIdea)"[^>]*>)/g,'$1<small>Preview only · Nothing will be sent</small>')
+ const connect=page==='/'?"'self'":"'none'"
+ return protect(new Response(html,{headers:{
+  'Content-Type':'text/html; charset=utf-8',
+  'Content-Security-Policy':"default-src 'self'; connect-src "+connect+"; form-action 'none'; frame-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:"
+ }}))
+}
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private,no-store','Referrer-Policy':'no-referrer',...headers}})
 async function body(req,max=65536){
  requireOK(req.headers.get('content-type')?.startsWith('application/json')&&!['cross-site','same-site'].includes(req.headers.get('sec-fetch-site')),403)
@@ -47,6 +128,8 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
+  if(p==='/tour'||p.startsWith('/tour/'))return await tour(req,url,p,env)
+  if(p==='/january.css'||p==='/january.js')return new Response(null,{status:404})
   if(p==='/listen-preview.html'||p==='/mix-duo.webp'||p==='/listen'||p.startsWith('/listen/')){
    const file=p==='/listen'?'listen-preview.html':p.slice('/listen/'.length)
    if(env.PSHTX_CONTEXT!=='sandbox'||req.method!=='GET'||(p!=='/listen'&&!demoFiles.has(file)))return new Response(null,{status:404})
@@ -162,7 +245,8 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    }
    const canonical=({'/index.html':'/','/vendor':'/vendors','/vendor.html':'/vendors'})[path]||path
    if(result.ok&&['/','/vendors'].includes(canonical)){
-    const html=decorate(await result.text(),canonical,vendorsClosed,canonical==='/'?await publicEvent(store,cfg,now):null)
+    let html=decorate(await result.text(),canonical,vendorsClosed,canonical==='/'?await publicEvent(store,cfg,now):null)
+    if(env.PSHTX_CONTEXT==='sandbox'&&canonical==='/')html=januaryHome(html)
     return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8',Vary:'Accept','Cache-Control':'no-cache','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY',...(!cfg.live&&!cfg.indexable?{'X-Robots-Tag':'noindex'}:{})}})
    }
    if(result.ok&&file==='/links/index.html'){
