@@ -1744,13 +1744,18 @@ function teardown(){
  menu.replaceChildren();menu.hidden=true;label(false)
 }
 function closeMix(){open=false;autoResume=false;teardown();schedule()}
-function unavailable(){
- teardown();open=false;autoResume=false;menu.hidden=false;label(true);
- const message=document.createElement('p');message.textContent='The mix couldn’t load. Try opening this page in Safari or Chrome.';
- menu.append(message)
+function nativePlayer(){
+ if(!open||off()||ready||menu.querySelector('iframe'))return;
+ clearTimeout(loadingTimer);
+ const frame=document.createElement('iframe');
+ frame.title='DJ Lex mix on YouTube';
+ frame.allow='encrypted-media; fullscreen; picture-in-picture';
+ frame.referrerPolicy='strict-origin-when-cross-origin';
+ frame.src='https://www.youtube.com/embed/'+video+'?playsinline=1&rel=0&start='+Math.floor(position);
+ menu.replaceChildren(frame)
 }
 function loadMix(){
- if(!open||off()||yt||!window.YT?.Player)return;
+ if(!open||off()||yt||menu.querySelector("iframe")||!window.YT?.Player)return;
  const host=document.createElement('div');menu.replaceChildren(host);
  const current=new YT.Player(host,{videoId:video,width:'100%',height:210,
  playerVars:{start:Math.floor(position),playsinline:1,controls:1,rel:0,origin:location.origin},
@@ -1771,20 +1776,20 @@ function loadMix(){
  }
  if(e.data===0)closeMix()
  },
- onError:()=>{if(yt===current)unavailable()}
+ onError:()=>{if(yt===current){clearTimeout(loadingTimer);autoResume=false;started=false}}
  }});
  yt=current;
 }
 function display(){
  if(!open||off())return;
  clearTimeout(autoTimer);menu.hidden=false;label(true);
- if(location.protocol==='file:'){unavailable();return}
+ if(location.protocol==='file:'){nativePlayer();return}
  menu.textContent='Loading mix…';
- loadingTimer=setTimeout(unavailable,16000);
+ loadingTimer=setTimeout(nativePlayer,5000);
  if(window.YT?.Player){loadMix();return}
  window.onYouTubeIframeAPIReady=loadMix;
  if(!document.querySelector('#ytapi')){
- const s=document.createElement('script');s.id='ytapi';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{s.remove();if(open)unavailable()};document.head.append(s)
+ const s=document.createElement('script');s.id='ytapi';s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{s.remove();if(open)nativePlayer()};document.head.append(s)
  }
 }
 function fadeMix(){
