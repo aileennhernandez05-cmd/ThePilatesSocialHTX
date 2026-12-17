@@ -129,7 +129,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const template=await env.ASSETS.fetch(new Request(new URL('/tickets.html',url.origin)))
     requireOK(template.ok,503)
     const html=(await template.text()).replace('<body class="byNight">','<body class="byNight" data-preview>')
-     .replace('/tickets.js?v=sign1','/tickets.js?v=signdemo1')
+     .replace('/tickets.js?v=groove1','/tickets.js?v=groovedemo1')
      .replace('<title>Tickets','<title>Checkout preview')
      .replace('<main>', '<p class="note" role="note">Preview only · No charge</p><main>')
     return new Response(html,{headers:{
