@@ -13,7 +13,7 @@ function theme(){
   }
  }
  $('#nightCopy').inert=!show
- document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
+ document.querySelector('meta[name=theme-color]').content=show?'#faefd9':'#fbe1e5'
 }
 const motion=matchMedia('(prefers-reduced-motion: no-preference)')
 
