@@ -213,15 +213,11 @@ function closeBox(box){
 $('#menu').onclick=()=>drawer.showModal()
 document.querySelectorAll('#eventInvite,.mail,#discover').forEach(b=>b.onclick=openLetter)
 function openLetter(){
+ letter.classList.remove('open')
  love.showModal()
  love.scrollTop=0
- 
- letter.classList.remove('open')
  void letter.offsetWidth
- requestAnimationFrame(()=>requestAnimationFrame(()=>letter.classList.add('open')))
- letter.setAttribute('aria-expanded','true')
- letter.setAttribute('aria-label',eventName+' · Explore the class')
- $('.hint').textContent='Explore the class'
+ letter.classList.add('open')
 }
 $('#updates').onclick=tickets
 
@@ -298,7 +294,8 @@ function configure(e){
  eventName=e.title
  eventWhen=e.date?new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):e.when
 
- const line=candlelight?'January 22 · 7 PM · Forme HTX':eventWhen+' · Houston'
+ const classTime='January 22 · 7 PM',classVenue='Forme HTX'
+ const line=candlelight?classTime+' · '+classVenue:eventWhen+' · Houston'
  $('#sharing input').value=location.origin+'/tickets'
  if(candlelight)nightCTA.textContent=e.mode==='live'&&e.window==='open'?'Get tickets · $'+((e.price+e.fee)/100).toFixed(2):'View tickets'
  if(e.window==='ended')$('#details details:nth-of-type(4) p').textContent='This event has ended.'
@@ -318,9 +315,9 @@ function configure(e){
  }
  $('#sharing p').textContent=candlelight?'Candlelight with a View at Forme HTX, January 22 at 7 PM. Want to join me?':'Want to join me for '+eventName+'? '+line+'. '+(e.mode==='live'?'Book your spot.':'Check the ticket page for updates.')
  $('.card b').textContent=eventName
- $('.card b').style.whiteSpace='normal'
- $('.card b').style.fontSize=Math.min(8,170/eventName.length)+'cqw'
- $('.card b+span').textContent='Mat Pilates · '+line
+ $('.card b').style.fontSize=Math.max(5,Math.min(9,200/eventName.length))+'cqw'
+ $('#inviteDetails').textContent=candlelight?classTime+'\nMat Pilates · '+classVenue:'Mat Pilates · '+line
+ letter.setAttribute('aria-label',eventName+' · Explore the class')
  $('.mail').setAttribute('aria-label','Open your '+eventName+' invitation')
  $('#love').setAttribute('aria-label',eventName+' invitation')
 }

@@ -240,20 +240,23 @@ header.dark.raised:before{background:#470619b8}
 #valentine h2{font-size:min(8.5vw,110px);margin:26px 0}
 #valentine i{display:block;font:normal 1em/1 Pen;letter-spacing:-.04em;transform:rotate(-6deg)}
 .mail{width:min(38vw,510px)}
-.mail:hover .envelope{transform:rotate(-3deg) translateY(-10px)}
 footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 4vw;background:#fff6ef;padding:42px 5vw;font-size:14px}
 footer > a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 #love{width:100%;height:100dvh;max-height:100dvh;max-width:100%;border-radius:0;isolation:isolate}
-#love .dismiss{top:calc(20px + env(safe-area-inset-top));right:var(--edge)}
+#love .dismiss{top:calc(12px + env(safe-area-inset-top));right:calc(var(--edge) + env(safe-area-inset-right))}
 #love .letter{width:min(82vw,54dvh,520px);top:3dvh}
 #love .envelope{transform:rotate(-7deg)}
 #love .open .envelope{transform:translateY(25%) rotate(0deg);transition-delay:.45s}
 #love .open .flap{transition-delay:.55s,.87s}
-#love .open .flap img{transition-delay:.7s}
-#love .card{font-size:4cqw;height:114%;inset:0 4% auto;background:#fff9ee url(grain.svg);background-blend-mode:soft-light;transition:transform .96s 1.04s cubic-bezier(.19,.8,.18,1);padding:5%;outline-offset:-9px}
-#love .open .card{transform:translateY(-74%)}
+/* Keep the paper inside the pocket as it rises. The seal stays on its face. */
+#love .sleeve{position:absolute;inset:0;clip-path:inset(-140% -8% 1px)}
+#love .wax{position:absolute;z-index:2;top:54%;left:50%;width:22%;translate:-50% -50%;filter:drop-shadow(0 3px 3px #57162655);transition:transform .65s var(--settle)}
+#love .open .wax{transform:translateY(30%) rotate(-5deg);transition-delay:.18s}
+#love .card{font-size:max(11px,4.2cqw);height:136%;inset:0 4% auto;background:#fff9ee url(grain.svg);background-blend-mode:soft-light;transition:transform .96s 1.04s cubic-bezier(.19,.8,.18,1);padding:5%;outline-offset:-9px}
+#love .open .card{transform:translateY(-62%)}
+#inviteDetails{white-space:pre-line;text-wrap:balance}
 .stamp{font:3cqw Text;letter-spacing:.18em;text-transform:uppercase}
-#love .card b{font:normal 10.5cqw Pen;margin:3% 0;color:#921336}
+#love .card b{font:normal 9cqw/1.1 Pen;margin:2.6cqw 0 2cqw;color:#921336;text-wrap:balance;overflow-wrap:anywhere}
 .heart{font-size:6cqw}
 #love .hint{top:145%;font-size:14px;transition:opacity .45s 1.6s}
 .letter:not(.open) .hint{opacity:0}
@@ -276,13 +279,14 @@ footer > a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 @media(max-height:680px){
  #love .letter{width:min(80vw,46dvh);top:-1dvh}
  #love .hint{top:137%;font-size:13px}
+ #love .reply{bottom:calc(1dvh + env(safe-area-inset-bottom))}
  .reply{bottom:1dvh}
 }
-@media(max-height:480px){
- #love .reply{width:36%;right:8%;bottom:30%}
- #love .letter{left:-20%;width:56dvh;top:5dvh}
+@media(max-height:480px) and (orientation:landscape){
+ #love .reply{width:36%;right:max(8%,calc(8px + env(safe-area-inset-right)));bottom:30%}
+ #love .letter{left:-20%;width:min(56dvh,42vw);top:5dvh}
 }
-#love .letter:not(.open) .card{transform:scale(.8)}
+#love .letter:not(.open) .card{transform:translateY(4%)}
 @media(min-width:741px){.titleArt{margin-top:min(23vh,200px)}}
 @media(min-width:741px) and (max-width:1080px){header:before{bottom:-23px}}
 @media(prefers-reduced-motion:reduce){.snow span{display:none}}
@@ -316,7 +320,6 @@ footer > a:first-child{font:26px House;letter-spacing:-.04em;margin-right:auto}
 #event .studio figure{transform-origin:center 72%}
 #event .studio .reformer{transform-origin:50% 60%}
 #event[data-layout=right] :is(h1,h2:where(.subhead)) i,#valentine h2 i{font-size:.77em;line-height:1.18;white-space:nowrap}
-#love .card b{font-size:8cqw;white-space:nowrap}
 @media(max-height:680px) and (orientation:portrait){
  #event.inside[data-layout=right] :is(h1,h2:where(.subhead)) i{display:block}
 }
@@ -605,14 +608,15 @@ body[data-page="4"] #event.inside figure:last-child{left:75%;width:min(47vw,79sv
 @media(prefers-reduced-motion:reduce){#prints button,#strip button{transition:none}}
 
 /* Invitation tucked into the edge */
-.mail{position:fixed;z-index:4;right:-15px;bottom:calc(12px + env(safe-area-inset-bottom));width:clamp(82px,8vw,122px);padding:0;transition:translate .6s cubic-bezier(.16,1,.3,1)}
-.mail .envelope{transform:rotate(-14deg);box-shadow:0 5px 14px #64162338,0 1px 2px #54152436;perspective:260px}
-.mail .flap{transition:transform .65s cubic-bezier(.2,.75,.18,1)}
-.mail .flap img{width:27%}
+.mail{position:fixed;z-index:4;right:calc(clamp(14px,4vw,32px) + env(safe-area-inset-right));bottom:calc(clamp(13px,1.6svh,26px) + env(safe-area-inset-bottom));width:clamp(48px,15vw,86px);min-height:44px;display:grid;place-items:center;padding:0;touch-action:manipulation}
+.mail .envelope{transform:rotate(-9deg);box-shadow:0 4px 10px #64162336,0 1px 2px #54152436;transition:transform .38s cubic-bezier(.16,1,.3,1)}
+.mail .flap img{width:30%}
 .mail .flap:after{content:'';position:absolute;width:16%;aspect-ratio:1;left:50%;top:33%;clip-path:polygon(50% 0,58% 42%,100% 50%,58% 58%,50% 100%,42% 58%,0 50%,42% 42%);background:#fffcee;opacity:0}
-.mail:is(:hover,:focus-visible,:active){translate:-25px -9px}
-.mail:is(:hover,:focus-visible,:active) .flap{transform:rotateX(115deg)}
-.mail:focus-visible{outline:2px solid var(--ink)}
+@media(hover:hover) and (pointer:fine){
+ .mail:hover .envelope{transform:translateY(-5px) rotate(-3deg)}
+}
+.mail:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.mail:active .envelope{transform:rotate(-6deg) scale(.94);transition-duration:.1s}
 footer{padding-right:max(9vw,110px)}
 .city{display:none}
 body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url(houston.svg) 60% 82% / max(100vw,115svh) auto no-repeat;opacity:.22;mask-image:linear-gradient(to right,transparent 12%,black 66%),linear-gradient(black 59%,transparent 81%);mask-composite:intersect}
@@ -653,7 +657,6 @@ body[data-page="4"] .city{display:block;position:absolute;inset:0;background:url
 #drawer .items :is(a,button){padding-block:min(.95svh,10px);font-size:clamp(25px,4svh,39px)}
 @media(max-width:740px){
  footer{padding:42px 9vw calc(78px + env(safe-area-inset-bottom))}
- .mail{width:78px;right:-12px}
  body[data-page="4"] .city{background-size:max(158vw,80svh) auto;background-position:43% 81%;opacity:.24;mask-image:linear-gradient(transparent 47%,black 64%,transparent 82%)}
 }
 @media(max-aspect-ratio:11/10){
@@ -799,12 +802,11 @@ header.dark .access{background:var(--blush);color:var(--ink)}
  :is(#upcoming,#release,#classes) .eventMark .toastLine{animation:inkOn .84s .23s var(--settle) backwards}
  #love .open .envelope{transition-delay:.08s}
  #love .open .flap{transition-delay:.18s,.49s}
- #love .open .flap img{transition-delay:.24s}
  #love .open .card{transition:transform .8s .66s var(--settle)}
  #love .hint{transition:opacity .32s 1.08s}
  dialog[open]::backdrop{animation:appear .32s ease}
 }
-#love .card .hint{position:static;font:500 2.8cqw/1.5 Text;text-transform:uppercase;letter-spacing:.12em;margin-top:2cqw}
+#love .card .hint{position:static;font:500 max(9px,3.2cqw)/1.5 Text;text-transform:uppercase;letter-spacing:.12em;margin-top:2.5cqw}
 #love .card .heart{display:none}
 @media(max-height:680px) and (orientation:portrait){
  #event{--action-bottom:env(safe-area-inset-bottom)}
