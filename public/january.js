@@ -12,44 +12,37 @@ size()
 addEventListener('resize',size,{passive:true})
 window.visualViewport?.addEventListener('resize',size,{passive:true})
 addEventListener('pageshow',size)
-// Keep the full recap in the page flow. This shorter cut shares the bell
-// artwork, lettering, and album without scrolling the document for guests.
-const source=document.querySelector('#winter')
-const holiday=document.createElement('section')
-holiday.id='mistletoeSlide'
-holiday.setAttribute('aria-label','Mats & Mistletoe')
-holiday.innerHTML='<video muted playsinline loop preload="none" aria-hidden="true" poster="december/mistletoe.webp"></video><div class="season"><h3>Mats &amp; Mistletoe</h3><button class="heroAction" aria-haspopup="dialog">View film &amp; photos</button></div>'
-const snow=source.querySelector('.snow').cloneNode(true)
-while(snow.childElementCount>28)snow.lastChild.remove()
-const sceneArt=source.querySelector('.titleArt').cloneNode(true)
-sceneArt.querySelector('.bells').onclick=()=>source.querySelector('.bells').click()
-holiday.querySelector('.heroAction').onclick=()=>document.querySelector('#watch').click()
-holiday.querySelector('.season').prepend(sceneArt)
-holiday.prepend(snow)
-heroSlide.append(holiday)
-const film=holiday.querySelector('video')
-film.muted=film.defaultMuted=film.playsInline=true
+// The December film belongs to the existing past-event section only.
+const winter=document.querySelector('#winter')
+const film=document.createElement('video')
+film.muted=film.defaultMuted=film.playsInline=film.loop=true
+film.setAttribute('aria-hidden','true')
+film.setAttribute('playsinline','')
+film.setAttribute('muted','')
+film.preload='none'
+film.poster='december/mistletoe.webp'
+winter.prepend(film)
+winter.querySelector('#watch').className='heroAction'
 film.addEventListener('playing',()=>film.classList.add('running'))
-const canMove=()=>motion.matches&&!navigator.connection?.saveData
-let viewing=true
+let viewing=false
 function holidayPlayback(){
- const active=heroSlide.classList.contains('mistletoe')&&!heroSlide.hidden
- holiday.inert=!active
- holiday.setAttribute('aria-hidden',String(!active))
- holiday.classList.toggle('visible',active)
- if(!active||!viewing||document.hidden||document.querySelector('dialog[open]')||!canMove()){
-  if(!film.paused)film.pause()
+ if(winter.hidden||!viewing||document.hidden||document.querySelector('dialog[open]')||!motion.matches||navigator.connection?.saveData){
+  film.pause()
   return
  }
  if(!film.hasAttribute('src'))film.src='december/mistletoe.mp4#t=2'
- film.play().catch(()=>{})
+ if(film.paused)film.play().catch(()=>{})
 }
-new MutationObserver(holidayPlayback).observe(heroSlide,{attributeFilter:['data-reel','hidden']})
+new MutationObserver(holidayPlayback).observe(winter,{attributeFilter:['hidden']})
 new MutationObserver(holidayPlayback).observe(document.body,{subtree:true,attributeFilter:['open']})
-new IntersectionObserver(([e])=>{viewing=e.isIntersecting;holidayPlayback()}).observe(heroSlide)
+new IntersectionObserver(([e])=>{
+ viewing=e.isIntersecting&&e.intersectionRatio>.01
+ holidayPlayback()
+},{threshold:[0,.015]}).observe(winter)
 document.addEventListener('visibilitychange',holidayPlayback)
 motion.addEventListener('change',holidayPlayback)
-holidayPlayback()
+addEventListener('pagehide',()=>film.pause())
+addEventListener('pageshow',holidayPlayback)
 // Keep the January and February shortcuts alongside the automatic reel.
 const months=document.createElement('div')
 months.id='switch'
@@ -76,10 +69,10 @@ try{
  else listenKey=sessionStorage.getItem(keyName)
 }catch{}
 if(!listenKey)return
-let engaged=false,away=false,touch=null
+let away=false,touch=null
 const januaryVisible=()=>document.body.classList.contains('night')&&!heroSlide.hidden
 const inJanuary=()=>!away&&!document.hidden&&januaryVisible()&&!document.querySelector('dialog[open]')
-let context,gain,buffer,decode,track,startedAt=0,offset=0,stopTimer,intent=0
+let context,gain,buffer,decode,track,startedAt=0,offset=0,stopTimer
 const trackRate=1
 function bytes(data){
  const raw=atob(data),out=new Uint8Array(raw.length);
@@ -111,14 +104,17 @@ function visibleFraction(){
  const visible=Math.max(0,Math.min(rect.bottom,top+height)-Math.max(rect.top,top));
  return Math.min(1,visible/Math.max(1,Math.min(rect.height,height)))*(1-sideways)
 }
-function level(){
- // Half the slide gives about -10 dB. At a tenth it is roughly -33 dB.
- return engaged?Math.pow(visibleFraction(),1.65):0
-}
 let target=-1;
-function syncTrack(){
- if(!gain||!buffer||context.state!=='running')return;
- const volume=level();
+function syncTrack(gesture=false){
+ if(!gain||!buffer)return;
+ const suspended=context.state!=='running';
+ const visible=muted?0:visibleFraction();
+ if(suspended&&(!gesture||context.state!=='suspended'||!visible)){
+  if(track&&!visible)stopTrack();
+  return
+ }
+ // Half the slide gives about -10 dB. At a tenth it is roughly -33 dB.
+ const volume=Math.pow(visible,1.65);
  if(volume===0?(!track||target===0):(track&&volume===target))return;
  clearTimeout(stopTimer);
  const now=context.currentTime;
@@ -161,58 +157,83 @@ function paintMix(){
  note.setAttribute('aria-pressed',String(playing))
 }
 function syncAudio(){
- engaged=ready&&!muted
  syncTrack()
  paintMix()
 }
-function wakeAudio(fromGesture=false){
- if(muted||away||document.hidden||ready||(!fromGesture&&starting))return
- const token=++intent
- starting=true
+function audioState(){
+ const running=context?.state==='running'
+ if(!running&&ready&&track)stopTrack()
+ ready=!!(buffer&&running)
+ if(ready&&!muted&&navigator.audioSession?.type==='auto'){
+  try{navigator.audioSession.type='playback'}catch{}
+ }
+ syncAudio()
+}
+function wakeAudio(gesture=false){
+ if(muted||away||document.hidden||ready)return
  try{
   if(!context){
    context=new (window.AudioContext||window.webkitAudioContext)()
    gain=context.createGain()
    gain.gain.value=0
    gain.connect(context.destination)
-   context.onstatechange=()=>{
-    if(context.state==='running'){
-     if(buffer){ready=true;syncAudio()}
-     return
-    }
-    ready=false
-    if(track)stopTrack()
-    syncAudio()
-   }
+   context.onstatechange=audioState
   }
-  // Resume directly inside any qualifying gesture, even if the automatic
-  // attempt is still pending. Only one decoder and one source are used.
-  const awake=context.state==='running'?Promise.resolve():context.resume()
-  decode??=decodeTrack().catch(error=>{decode=null;throw error})
-  Promise.all([awake,decode]).then(([,decoded])=>{
-   if(token!==intent||muted)return
-   buffer=decoded
-   ready=context.state==='running'
-   if(ready&&navigator.audioSession?.type==='auto'){
-    try{navigator.audioSession.type='playback'}catch{}
+  // Decode independently. On iOS the initial resume promise can stay
+  // pending until a later gesture, even after the file is ready.
+  if(!decode&&!buffer){
+   decode=decodeTrack().then(audio=>{
+    buffer=audio
+    audioState()
+   }).catch(()=>{decode=null})
+  }
+  if(context.state!=='running'){
+   if(gesture||!starting){
+    starting=true
+    context.resume().then(audioState,()=>{}).finally(()=>{starting=false})
    }
-   syncAudio()
-  }).catch(()=>{
-   if(token===intent){ready=false;syncAudio()}
-  }).finally(()=>{if(token===intent)starting=false})
- }catch{starting=false;ready=false;syncAudio()}
+   // Schedule the actual track in the input handler when already decoded.
+   // A suspended context stays silent unless the browser grants playback.
+   if(gesture&&buffer)syncTrack(true)
+  }else if(buffer)audioState()
+ }catch{starting=false;audioState()}
 }
+const capture={passive:true,capture:true}
 function firstInteraction(e){
  if(!e.isTrusted||muted||ready||note.contains(e.target))return
  wakeAudio(true)
 }
+// Browsers may cancel pointer events in favor of native vertical scrolling.
+// Try each phase once per gesture and leave native pan and pinch untouched.
+let moved=false,scrolled=false,scrollIdle
+addEventListener('touchstart',e=>{
+ moved=false
+ scrolled=false
+ if(e.touches.length===1)firstInteraction(e)
+},capture)
+addEventListener('touchmove',e=>{
+ if(moved||e.touches.length!==1)return
+ moved=true
+ firstInteraction(e)
+},capture)
+function scrollGesture(e){
+ if(muted||ready||!e.isTrusted||!inJanuary())return
+ if(!scrolled){
+  scrolled=true
+  wakeAudio(true)
+ }
+ clearTimeout(scrollIdle)
+ scrollIdle=setTimeout(()=>{scrolled=false},240)
+}
+for(const view of [window,window.visualViewport]){
+ view?.addEventListener('scroll',scrollGesture,{passive:true})
+}
 for(const type of ['pointerdown','pointerup','touchend','keydown','click']){
- addEventListener(type,firstInteraction,{capture:true,passive:true})
+ addEventListener(type,firstInteraction,capture)
 }
 note.onclick=()=>{
  if(ready&&!muted){
   remember(true)
-  intent++
   starting=false
  }else{
   remember(false)
@@ -229,7 +250,7 @@ heroSlide.addEventListener('touchstart',e=>{
  touch=e.touches.length===1?e.touches[0]:null
 },{passive:true})
 addEventListener('touchmove',e=>{
- if(!touch||e.touches.length!==1||!inJanuary()||!engaged)return
+ if(!touch||e.touches.length!==1||!inJanuary()||muted)return
  const dx=Math.abs(touch.clientX-e.touches[0].clientX),dy=touch.clientY-e.touches[0].clientY
  const travel=dx>Math.max(8,Math.abs(dy)*1.4)?Math.min(1,dx/Math.max(1,heroSlide.clientWidth)):0
  if(sideways!==travel){sideways=travel;syncTrack()}

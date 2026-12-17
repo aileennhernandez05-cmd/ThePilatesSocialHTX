@@ -72,36 +72,51 @@ header nav:has(#listen:not([hidden])){gap:clamp(8px,1.55vw,25px)}
 #listen[aria-pressed=true] svg{opacity:1}
 #listen[aria-pressed=true]:before{opacity:.09}
 #listen:active:before{opacity:.18}
-#mistletoeSlide{
- position:absolute;inset:0;isolation:isolate;z-index:4;display:grid;place-items:center;
- text-align:center;color:#fff2d8;background:#670f23;overflow:hidden;
- opacity:0;visibility:hidden;pointer-events:none
+/* Use the actual Past Events section for the holiday film and lettering. */
+#winter{
+ min-height:100vh;min-height:var(--live-height);
+ padding:calc(42px + env(safe-area-inset-top)) 0 calc(42px + env(safe-area-inset-bottom));
+ color:#fff2d8;background:#670f23
 }
-#mistletoeSlide video,#mistletoeSlide:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
-#mistletoeSlide video{object-fit:cover;object-position:center 52%;opacity:.65;filter:saturate(.76)}
-#mistletoeSlide video:not(.running){opacity:.32;filter:blur(9px);transform:scale(1.07)}
-#mistletoeSlide:after{content:'';z-index:-1;background:linear-gradient(#430a1d99,#5907224f 35%,#48011585 64%,#410317cc),radial-gradient(ellipse at center,#92163355,#55031940)}
-#mistletoeSlide.visible{visibility:visible;opacity:1;pointer-events:auto}
-#mistletoeSlide .season{margin-top:4svh;width:100%;display:flex;flex-direction:column;align-items:center}
-#mistletoeSlide .titleArt{width:min(92vw,82svh,850px);margin:clamp(78px,14svh,140px) auto 6svh}
-#mistletoeSlide h3{margin:0;font-size:clamp(32px,min(9.5vw,6svh),66px);color:inherit}
-#mistletoeSlide .heroAction{margin-top:clamp(14px,3.5svh,42px);color:inherit}
-#event.mistletoe :is(#cover,#discover,.studio,.backtype){visibility:hidden;pointer-events:none}
-body[data-page="0"]:has(#event.mistletoe) header{color:#fff1d7}
-body[data-page="0"]:has(#event.mistletoe) header:before{background:#4907194d;border-color:#fff4}
-body[data-page="0"]:has(#event.mistletoe) header .access{color:var(--ink);background:var(--blush)}
+#winter:before{content:none}
+#winter .snow span:nth-child(n+29){display:none}
+#winter .season>.eyebrow,#winter .season>h3+p{
+ position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap
+}
+#winter #watch{padding:0;margin-inline:auto}
+#winter .more{font-size:10px;font-weight:500;letter-spacing:.16em;margin:0;min-height:44px;display:grid;place-items:center;opacity:.9}
+#winter .more:after{height:0}
+#winter .more:hover{text-decoration:underline;text-underline-offset:6px}
+#winter .season>.more{position:absolute;top:100%}
+body[data-page] header.dark{color:#fff1d7}
+body[data-page] header.dark:before{background:#4907194d;border-color:#fff4}
+body[data-page] header.dark .access{color:var(--ink);background:var(--blush)}
+#winter video,#winter:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+#winter video{object-fit:cover;object-position:center 52%;opacity:.65;filter:saturate(.76)}
+#winter video:not(.running){opacity:.32;filter:blur(9px);transform:scale(1.07)}
+#winter:after{content:'';z-index:-1;background:linear-gradient(#430a1d99,#5907224f 35%,#48011585 64%,#410317cc),radial-gradient(ellipse at center,#92163355,#55031940)}
+#winter .season{margin-top:4svh;width:100%;display:flex;flex-direction:column;align-items:center}
+#winter .titleArt{width:min(92vw,82svh,850px);margin:clamp(78px,14svh,140px) auto 6svh}
+#winter h3{margin:0;font-size:clamp(32px,min(9.5vw,6svh),66px);color:inherit}
+#winter .heroAction{margin-top:clamp(14px,3.5svh,42px);color:inherit}
 @media(max-height:520px) and (orientation:landscape){
- #mistletoeSlide .titleArt{width:64svh;margin:calc(10svh + 38px) auto 3svh}
- #mistletoeSlide h3{font-size:7svh}
- #mistletoeSlide .heroAction{margin-top:1svh}
+ #winter .titleArt{width:64svh;margin:calc(10svh + 38px) auto 3svh}
+ #winter h3{font-size:7svh}
+ #winter .heroAction{margin-top:1svh}
+ #winter{padding:0 0 32px}
+ #winter .season{margin-top:0}
+ #winter .season>.more{top:calc(100% - 6px)}
 }
 @media(prefers-reduced-motion:no-preference){
- #mistletoeSlide{transition:opacity .78s ease,visibility .78s}
- #mistletoeSlide video{transition:transform .9s ease,opacity .65s ease,filter .7s ease}
- #mistletoeSlide.visible .titleArt h2{animation-delay:.15s}
- #mistletoeSlide.visible .bells{animation:noteIn .88s .14s var(--settle) backwards}
- #mistletoeSlide.visible h3{animation:noteIn .85s .52s var(--settle) backwards}
- #mistletoeSlide.visible .heroAction{animation:noteIn .9s .68s var(--settle) backwards}
+ #winter video{transition:transform .9s ease,opacity .65s ease,filter .7s ease}
+ #winter.visible .titleArt h2{animation-delay:.15s}
+ #winter.visible .bells{animation:noteIn .88s .14s var(--settle) backwards}
+ #winter.visible h3{animation:noteIn .85s .52s var(--settle) backwards}
+ #winter.visible .heroAction{animation:noteIn .9s .68s var(--settle) backwards}
+}
+@media(max-height:660px) and (orientation:portrait){
+ #winter .titleArt{width:min(88vw,58svh);margin:16svh auto 4svh}
+ #winter .season{margin-top:0}
 }
 @media(max-height:510px) and (orientation:landscape){
  body[data-page="0"] main #event{min-height:345px}
