@@ -1,0 +1,96 @@
+@font-face{font-family:Groove;src:url(/leckerli-one.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Bill;src:url(/anton.woff2) format('woff2');font-display:swap}
+:root{--butter:#faefd9;--berry:#86162c;--pop:#ff91a4}
+.groove{display:block;position:relative;font:400 1em/.89 Groove,cursive;letter-spacing:-.014em;color:var(--pop);transform:rotate(-6deg) skewX(-13deg);text-align:center;margin:0 auto .22em;width:3.72em}
+.groove b{display:block;white-space:nowrap;font-weight:400;-webkit-text-stroke:.038em currentColor;paint-order:stroke fill;filter:drop-shadow(.035em .058em 0 #710e22);padding-right:.38em}
+.groove b+b{padding:0 0 0 .46em;font-size:.89em;letter-spacing:.013em;word-spacing:-.12em}
+.groove small{display:inline;font:inherit;font-size:.79em;color:var(--berry);vertical-align:.09em;-webkit-text-stroke:.024em}
+.groove:before,.groove:after,.vinyl:after{content:'';position:absolute;width:.37em;aspect-ratio:1.05;background:var(--pop);clip-path:polygon(50% 0,57% 30%,65% 39%,75% 44%,100% 50%,75% 56%,65% 61%,57% 70%,50% 100%,43% 70%,35% 61%,25% 56%,0 50%,25% 44%,35% 39%,43% 30%)}
+.groove:before{top:34%;left:-4%}
+.groove:after{top:2%;right:1%;scale:.85}
+#sky,#nightCopy{position:absolute;inset:0;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .75s ease,visibility .75s}
+#sky{z-index:2;overflow:hidden;background:var(--butter) url(/grain.svg);background-blend-mode:soft-light}
+#nightCopy{z-index:3;color:var(--berry);display:flex;flex-direction:column;align-items:center;justify-content:center;right:45%;text-align:center}
+#nightCopy h2{font:normal min(11.85vw,16svh)/1 Groove;letter-spacing:normal;margin:0 0 .14em}
+#nightCopy em,.byNight .poster h1#title em{display:block;font:400 .28em/1.25 Bill,Impact,sans-serif;letter-spacing:.035em;text-transform:uppercase;color:var(--berry);margin:.75em 0 0;white-space:nowrap}
+#nightCopy time{font:500 clamp(13px,1.2vw,18px)/1.45 Text,sans-serif;letter-spacing:.02em}
+#nightCopy div{display:grid;justify-items:center;position:absolute;bottom:var(--action-bottom);width:100vw;left:0}
+#nightCopy span,#nightCopy .guideLink{display:none}
+body[data-page="3"] #nightCopy .guideLink{display:flex;color:inherit;min-height:36px;font:13px Text}
+.night #nightCopy a{pointer-events:auto}
+.night :is(#sky,#nightCopy){opacity:1;visibility:visible}
+body.night :is(#discover,#cover,#upcoming,.studio,.backtype){visibility:hidden;opacity:0}
+body.night #event:before{opacity:0}
+body.night #event{height:100dvh;background:var(--butter)}
+body.night[data-page] .heroCanvas{background:var(--butter)}
+body .heroCanvas{transition:background-color .7s}
+body.night header:not(.raised){color:var(--berry)}
+body.night header:not(.raised):before{background:#fff8eb66;border-color:#fff9}
+body.night header:not(.raised) .access{background:var(--berry);color:var(--butter)}
+.vinyl{position:absolute;width:min(59vw,76svh);aspect-ratio:1;top:52%;left:82%;transform:translate(-50%,-50%) rotate(12deg);border-radius:50%;background:repeating-radial-gradient(circle closest-side,#0003 0 1px,#fff1 1.4px 1.75px,transparent 2px 3px),conic-gradient(from 30deg,#1c1118,#635353 37deg,#181117 70deg,#291c1f 156deg,#7b6362 198deg,#21191b 230deg,#130f13 311deg,#1c1118);box-shadow:inset 0 0 0 4px #1d1316,inset 0 0 0 6px #594346,0 20px 33px #64271945,0 4px 6px #4d17173d}
+.vinyl:before{content:'';position:absolute;inset:7%;border-radius:50%;border:3px solid #10091180;box-shadow:inset 0 0 0 1px #ffdaca26}
+.vinyl i{position:absolute;inset:32%;border-radius:50%;background:radial-gradient(circle,#180d12 4%,#f7d5bb 4.4%,#fd90a0 5% 17%,transparent 17.5% 64%,#90283f 64.5% 65%,transparent 65.5%),url(/ps.svg) center 17%/38% auto no-repeat,var(--pop);box-shadow:0 0 0 5px #170e14,0 0 0 6px #533b45}
+.vinyl i:after{content:'DRAKE   ×   RIHANNA';white-space:pre;position:absolute;bottom:21%;left:0;right:0;text-align:center;font:400 min(1.12vw,1.5svh) Bill;letter-spacing:.08em;color:#771429}
+.vinyl:after{width:12%;left:4%;top:12%}
+@media(max-aspect-ratio:11/10){
+ #nightCopy{right:0;justify-content:flex-start;padding-top:max(96px,14svh)}
+ #nightCopy h2{font-size:min(22.2vw,11.6svh)}
+ .vinyl{width:min(72vw,34svh);left:50%;top:67%;transform:translate(-50%,-50%) rotate(-12deg)}
+ .vinyl i:after{font-size:min(1.5vw,.72svh)}
+ #nightCopy time{font-size:14px}
+ body.night[data-page="3"] .mail{visibility:hidden}
+ body[data-page="3"] .vinyl{width:min(57vw,28svh);top:66%}
+}
+@media(max-height:670px) and (orientation:portrait){
+ #nightCopy h2{font-size:10.4svh}
+ .vinyl{width:30svh;top:66%}
+ body[data-page="3"] .vinyl{width:23svh;top:63%}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #nightCopy{padding-top:38px}
+ #nightCopy h2{font-size:13svh}
+ #nightCopy div{width:100%;bottom:0}
+ body[data-page="3"] #nightCopy .guideLink{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ .night .groove b{animation:press .72s cubic-bezier(.19,.78,.2,1) .12s backwards}
+ .night .groove b+b{animation-delay:.23s}
+ .night .vinyl i{animation:spinDisc 20s linear infinite}
+ .night .groove:after,.night .groove:before{animation:glint 2.4s ease-in-out infinite alternate}
+ .night .groove:before{animation-delay:-1.4s}
+ @keyframes press{from{opacity:0;translate:0 .18em}}
+ @keyframes spinDisc{to{rotate:360deg}}
+ @keyframes glint{from{opacity:.5;scale:.65}to{opacity:1;scale:1}}
+}
+@media(prefers-reduced-motion:reduce){#sky,#nightCopy{transition:none}}
+/* Keep the same lettering on the ticket as the stub tears away. */
+.byNight .poster{background:var(--butter);color:var(--berry);align-items:center;justify-content:center;gap:12px}
+.byNight .poster :is(.sky,.shade,.ps){display:none}
+.byNight .poster .title{order:1;text-align:center;margin:0}
+.byNight .poster h1#title{font-size:min(22cqw,84px);padding:0;text-shadow:none;letter-spacing:normal}
+.byNight .poster .where{order:2;text-align:center;text-shadow:none;font:14px/1.5 Text}
+.byNight .poster .where span{display:inline;font:inherit;letter-spacing:inherit}
+.byNight .poster .where span:after{content:' · '}
+@media(max-width:780px){
+ .byNight .poster h1#title{font-size:min(22cqw,10svh)}
+ .byNight .folio:has(:is(#details,#receipt):not([hidden])) .poster{display:grid;grid-template-columns:60% 40%;align-items:center;padding:15px 4%;gap:0;text-align:left}
+ .byNight .folio:has(:is(#details,#receipt):not([hidden])) h1#title{font-size:min(12cqw,6vh)}
+ .byNight .folio:has(:is(#details,#receipt):not([hidden])) .where{font-size:12px;text-align:right}
+ .byNight .folio:has(:is(#details,#receipt):not([hidden])) .where span{display:block;font:20px House}
+ .byNight .folio:has(:is(#details,#receipt):not([hidden])) .where span:after{content:none}
+}
+.vinyl i:before{content:'';position:absolute;inset:-21%;border-radius:50%;border:2px solid #0006;outline:1px solid #eebba033;box-shadow:0 0 0 1.1cqw #160e121c,0 0 0 1.2cqw #160e1299}
+.vinyl{container-type:inline-size}
+.vinyl i:after{font-size:2.45cqw}
+@media(max-aspect-ratio:11/10){
+ body[data-page="3"] #nightCopy div{bottom:calc(2svh + env(safe-area-inset-bottom))}
+}
+@media(min-aspect-ratio:11/10) and (min-height:501px){
+ body[data-page="3"] #nightCopy div{width:100%;bottom:3svh}
+}
+@media(prefers-reduced-motion:no-preference){
+ .night #nightCopy em,.night #nightCopy time{animation:press .7s .34s var(--settle) backwards}
+ .night #nightCopy time{animation-delay:.42s}
+ .night .vinyl{animation:grooveIn 1.05s var(--settle) backwards}
+ @keyframes grooveIn{from{opacity:0;translate:0 9%;rotate:-12deg}}
+}
