@@ -125,6 +125,7 @@
  const winter=document.querySelector('#winter'),bells=winter.querySelector('.bells')
  const Context=window.AudioContext||window.webkitAudioContext
  if(!Context||!window.IntersectionObserver){bells.disabled=true;return}
+ const januaryReel=document.body.hasAttribute('data-january')
  let ctx,clip,source,gain,inside=false,played=false,last=-Infinity,attempt=0
  function fade(){
   attempt++
@@ -135,7 +136,7 @@
   source=null
  }
  async function play(manual){
-  if(!manual&&(!inside||played||performance.now()-last<2400))return
+  if(!manual&&(document.body.hasAttribute('data-music-muted')||!inside||played||performance.now()-last<2400))return
   const current=++attempt
   clip??=fetch('/sleigh.mp3').then(r=>{
    if(!r.ok)throw Error()
@@ -143,7 +144,7 @@
   }).then(bytes=>ctx.decodeAudioData(bytes)).catch(()=>{clip=null;return null})
   const buffer=await clip
   if(!buffer||current!==attempt||ctx.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
-  if(!manual&&(!inside||played))return
+  if(!manual&&(document.body.hasAttribute('data-music-muted')||!inside||played))return
   fade()
   played=true
   last=performance.now()
@@ -163,14 +164,19 @@
    else ctx.resume().then(()=>play(manual)).catch(()=>{})
   }catch{}
  }
+ if(januaryReel)new MutationObserver(()=>{
+  if(document.body.hasAttribute('data-music-muted'))fade()
+ }).observe(document.body,{attributeFilter:['data-music-muted']})
  bells.addEventListener('click',()=>unlock(true))
  for(const type of ['touchend','click','keydown','pointerdown'])addEventListener(type,e=>{
   if(!e.target.closest?.('.bells,#watch'))unlock()
  },{passive:true})
+ // Wait for the closing notes of January on the homepage.
+ const enter=januaryReel ? .9 : .35,leave=januaryReel ? .65 : .08
  new IntersectionObserver(([entry])=>{
-  if(entry.intersectionRatio>=.35){inside=true;if(ctx)unlock()}
-  if(entry.intersectionRatio<.08){inside=false;played=false;fade()}
- },{threshold:[0,.08,.35]}).observe(winter.querySelector('.season'))
+  if(entry.intersectionRatio>=enter){inside=true;if(ctx)unlock()}
+  if(entry.intersectionRatio<leave){inside=false;played=false;fade()}
+ },{threshold:[0,leave,enter]}).observe(winter.querySelector('.season'))
  document.addEventListener('visibilitychange',()=>{if(document.hidden)fade()})
  document.querySelector('#watch').addEventListener('click',fade)
  addEventListener('pagehide',fade)

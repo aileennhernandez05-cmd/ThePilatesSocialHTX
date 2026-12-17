@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s)
 const info=$('#details')
+const january=document.body.hasAttribute('data-january')&&document.body.classList.contains('night')
+if(january&&'scrollRestoration' in history)history.scrollRestoration='manual'
 let eventName='Candlelight with a View',eventWhen='January 22 · 7 PM'
 let candlelight=document.body.classList.contains('night')
 function theme(){
@@ -13,7 +15,7 @@ function theme(){
   }
  }
  $('#nightCopy').inert=!show
- document.querySelector('meta[name=theme-color]').content=show?'#101015':'#fbe1e5'
+ document.querySelector('meta[name=theme-color]').content=show?'#faefd9':'#fbe1e5'
 }
 const motion=matchMedia('(prefers-reduced-motion: no-preference)')
 
@@ -72,14 +74,18 @@ const socialImage=images[3].querySelector('img')
 const friendsAlt=socialImage.alt
 const hero=$('#cover'),nightCTA=$('#nightCopy a')
 let position=0,slide=0,timer,touch
-// During January the night scene opens the reel and the toast artwork closes it.
+// Only current promotions and studio scenes belong in the automatic reel.
 const art=index=>images[index%images.length]
 const teaser=()=>candlelight&&slide===images.length
 let inView=true
 function schedule(){
  clearTimeout(timer)
- if(exiting||!inView||!motion.matches||position||document.hidden||document.querySelector('dialog[open]')||touch||nightCTA?.matches(':focus-visible'))return
- timer=setTimeout(()=>step(1),slide===0?3600:teaser()?2650:2150)
+ if(exiting||!inView||position||document.hidden||document.querySelector('dialog[open]')||touch)return
+ if(!january&&(!motion.matches||nightCTA?.matches(':focus-visible')))return
+ const dwell=january?(slide===0?7500:teaser()?5000:4500):(slide===0?3600:teaser()?2650:2150)
+ timer=setTimeout(()=>{
+  if(inView&&!touch&&!document.hidden)step(1)
+ },dwell)
 }
 const headline=hero.querySelector('h1'),kicker=hero.querySelector('.eyebrow')
 const portrait=matchMedia('(max-aspect-ratio:11/10)')
@@ -110,6 +116,7 @@ function render(index,dir=1){
  theme()
  stage.style.setProperty('--direction',dir)
  stage.classList.toggle('teaser',teaser())
+ if(january)stage.dataset.reel=teaser()?'february':['january','reformer','mat','social'][slide]
  const showTitle=!position&&(teaser()||(!slide&&!candlelight))
  stage.dataset.layout=['right','diagonal','left','center'][slide%images.length]
  images.forEach(fig=>{
@@ -140,7 +147,12 @@ async function step(direction){
  const version=++revision
  exiting=true
  const img=art(target).querySelector('img')
- if(!(candlelight&&target===0)&&!img.complete)await img.decode().catch(()=>{})
+ if(!(candlelight&&target===0)&&!img.complete){
+  // A slow connection must not stall the entire carousel.
+  const ready=img.decode().catch(()=>{})
+  if(january)await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,480))])
+  else await ready
+ }
  if(version!==revision)return
  if(document.hidden||document.querySelector('dialog[open]')||touch){
   target=slide
@@ -152,6 +164,10 @@ async function step(direction){
 }
 motion.addEventListener('change',()=>show(slide))
 document.addEventListener('visibilitychange',schedule)
+if(january){
+ addEventListener('pagehide',()=>clearTimeout(timer))
+ addEventListener('pageshow',e=>{if(e.persisted)schedule()})
+}
 new MutationObserver(schedule).observe(document.body,{subtree:true,attributeFilter:['open']})
 function display(){
  window.scrollTo(0,0)
@@ -221,10 +237,15 @@ $('#pass').onclick=()=>{love.close();tickets()}
 
 letter.onclick=()=>{love.close();go(1)}
 document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener('click',()=>{if(location.hash===link.hash)window.scrollTo({top:0,behavior:motion.matches?'smooth':'instant'})}))
+// Safari changes its visible height while the toolbar slides. Only pause
+// the clock when the guest has actually scrolled away from the cover.
+const threshold=january ? .65 : .35
 new IntersectionObserver(([entry])=>{
- inView=entry.intersectionRatio>=.35
+ const next=entry.intersectionRatio>=threshold
+ if(next===inView)return
+ inView=next
  schedule()
-},{threshold:.35}).observe(stage)
+},{threshold}).observe(stage)
 for(const box of [love,drawer]){
  box.addEventListener('click',e=>{
   const r=box.getBoundingClientRect()
@@ -236,8 +257,10 @@ document.addEventListener('keydown',e=>{
  if(e.key==='ArrowLeft')step(-1)
  if(e.key==='ArrowRight')step(1)
 })
-for(const type of ['pointerenter','focus'])nightCTA?.addEventListener(type,()=>clearTimeout(timer))
-for(const type of ['pointerleave','blur'])nightCTA?.addEventListener(type,schedule)
+if(!january){
+ for(const type of ['pointerenter','focus'])nightCTA?.addEventListener(type,()=>clearTimeout(timer))
+ for(const type of ['pointerleave','blur'])nightCTA?.addEventListener(type,schedule)
+}
 stage.addEventListener('touchstart',e=>{
  const p=e.touches[0]
  if(position||e.touches.length!==1||p.clientX<22||p.clientX>innerWidth-22)return
