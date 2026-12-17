@@ -47,7 +47,7 @@ for(const box of [sharing,info]){
 const panels=[...document.querySelectorAll('.scene')],images=[...document.querySelectorAll('.studio figure')]
 const prev=$('#prev'),next=$('#next'),letter=$('.letter'),stage=$('#event')
 const routes=['#top','#class','#social','#events','#about','#mistletoe','#vendors','#ideas']
-const names=['Houston Mat Pilates Pop-Ups','The class','Our social','Events','About us','Mats & Mistletoe','Vendors','The idea box']
+const names=['The Pilates Social HTX','The class','Our social','Events','About us','Mats & Mistletoe','Vendors','The idea box']
 function eventMark(title,name=eventName){
  title.setAttribute('aria-label',name)
  if(name!=='Galentine and Mimosas'){
@@ -189,7 +189,7 @@ function display(){
  document.body.dataset.page=String(position)
  document.body.classList.toggle("holiday",position===5)
  panels.forEach((p,n)=>p.hidden=position!==n)
- document.title=position?names[position]+' | The Pilates Social HTX':'The Pilates Social HTX'
+ document.title=position?names[position]+' | '+names[0]:names[0]
  document.querySelectorAll('nav a,.items a').forEach(link=>link.setAttribute('aria-current',link.hash===routes[position]?'page':'false'))
  stage.classList.toggle('inside',!!position)
  show(location.hash==='#reformer'?1:[lastHome,2,3,0,3,2,0,0][position])
@@ -298,13 +298,11 @@ function configure(e){
  eventName=e.title
  eventWhen=e.date?new Date(e.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):e.when
 
- names[0]='Houston Mat Pilates Pop-Ups'
  const line=candlelight?'January 22 · 7 PM · Forme HTX':eventWhen+' · Houston'
  $('#sharing input').value=location.origin+'/tickets'
  if(candlelight)nightCTA.textContent=e.mode==='live'&&e.window==='open'?'Get tickets · $'+((e.price+e.fee)/100).toFixed(2):'View tickets'
  if(e.window==='ended')$('#details details:nth-of-type(4) p').textContent='This event has ended.'
 
- if(!position)document.title=names[0]+' | The Pilates Social HTX'
  caption()
  if(!candlelight){
   if(slide===images.length||!slide)show(0)
