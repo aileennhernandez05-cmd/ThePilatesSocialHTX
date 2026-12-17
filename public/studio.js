@@ -206,9 +206,10 @@ async function findGuests(cursor){
    card.onsubmit=async ev=>{
     ev.preventDefault()
     if(submit.disabled||!input.value.trim())return
+    if(sale.legacy&&!confirm('Confirm this older listing was for Candlelight with a View on January 22 at 7 PM. Only add it if the receipt and class match.'))return
     submit.disabled=true
     try{
-     const {review}=await api('/square-guests',{action:'add',payment:sale.payment,qty:sale.qty,total:sale.total,review:sale.review,name:input.value.trim()})
+     const {review}=await api('/square-guests',{action:'add',confirmEvent:!!sale.legacy,payment:sale.payment,qty:sale.qty,total:sale.total,review:sale.review,name:input.value.trim()})
      card.remove()
      message.textContent=review?'Seats held for review.':label+' added to check-in. Availability updated.'
      $('kind').value='';$('query').value=''
@@ -235,6 +236,27 @@ function renderOrders(){
   const detail=[o.external?'Square '+(o.receipt?'#'+o.receipt:''):o.ref.slice(-6),o.day,o.time,o.quantity+(o.quantity===1?' seat':' seats'),cash(o.total),o.status==='held'?'Until '+stamp+' CT':''].filter(Boolean).join(' · ')
   const action=o.linked?button('Check Square',()=>loadOrders(o.ref)):node('span','')
   record(list,o.status,o.external?o.name:o.title,detail,action)
+  if(o.status==='paid'){
+   const info=node('div','','row')
+   if(o.external)info.append(node('small','Imported from Square · Share each waiver link below.'))
+   else{
+    const accepted=o.mail?.acceptedAt
+    const when=accepted?new Date(accepted).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':''
+    info.append(node('small',accepted?['Email accepted by provider',when,o.mail.attachment].filter(Boolean).join(' · '):'Email acceptance unconfirmed'))
+    const resend=button('Resend Email',async()=>{
+     if(!confirm('Send all tickets and the agreement to the original booking email?'))return
+     resend.disabled=true
+     try{
+      const {delivery}=await api('/tickets-email',{ref:o.ref})
+      if(delivery==='disabled')throw Error('Email is disabled here.')
+      await loadOrders()
+     }catch(e){window.alert(e.message)}
+     finally{resend.disabled=false}
+    })
+    info.append(resend)
+   }
+   list.append(info)
+  }
   if(o.waivers?.length){
    const panel=node('details','','waiverRows')
    const count=o.waivers.filter(w=>w.signedAt).length

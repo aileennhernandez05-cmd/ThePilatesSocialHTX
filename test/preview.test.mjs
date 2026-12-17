@@ -36,3 +36,26 @@ test('Apple domain proof is public only on its exact route and isolated by deplo
  assert.equal(await (await visit(stage)).text(),'test-proof')
  assert.equal((await visit(stage,'/tickets')).status,401)
 })
+
+test('Public mail previews and scanner use isolated examples and cannot send or query live tickets',async()=>{
+ const origin='https://pilatessocialhtx.com',env={PSHTX_CONTEXT:'live',PSHTX_ORIGIN:origin}
+ const view=async path=>{
+  const r=await handle(new Request(origin+path),{},env,{},()=>{throw Error('No outbound calls')})
+  assert.equal(r.status,200)
+  assert.match(r.headers.get('content-security-policy'),/connect-src 'none'/)
+  assert.match(r.headers.get('x-robots-tag'),/noindex/)
+  return r
+ }
+ for(const kind of ['one','group','gift','studio','unknown']){
+  const page=await (await view('/tickets/email-preview?case='+kind+'&ref=PRIVATE')).text()
+  assert.match(page,/Sample Data Only/)
+  assert.doesNotMatch(page,/PRIVATE|cid:|PS2\.|\/api\/|squarecdn/)
+  if(kind==='studio')assert.match(page,/Verify Your Device/)
+  else assert.equal((page.match(/data:image\/png;base64,/g)||[]).length,kind==='group'?3:1)
+ }
+ const pdf=await view('/tickets/email-preview/waiver.pdf')
+ assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0,5).toString(),'%PDF-')
+ const door=await (await view('/checkin/preview')).text()
+ assert.equal(door.match(/data-case=/g).length,4)
+ assert.doesNotMatch(door,/\/api\/|PS2\.|checkin\.js/)
+})

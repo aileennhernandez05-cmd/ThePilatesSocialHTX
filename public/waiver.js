@@ -55,7 +55,7 @@ form.onsubmit=async e=>{
  $('retry').hidden=true
  try{show(await request('sign',{...terms,name,consent:true}))}
  catch(e){failed(e)}
- finally{button.disabled=input.disabled=agree.disabled=false;button.textContent='Sign & view ticket'}
+ finally{button.disabled=input.disabled=agree.disabled=false;button.textContent='Sign & View Ticket'}
 }
 $('download').onclick=async()=>{
  $('download').disabled=true
