@@ -129,7 +129,7 @@ test('per-order payment, QR email and receipt, duplicate webhooks, admission and
  controls.payment={...payment,refunded_money:payment.amount_money}
  assert.ok((await webhook(controls.payment,true)).ok)
  await webhook(payment)
- assert.equal((await scan(code)).result,'notfound')
+ assert.equal((await scan(code)).result,'refunded')
  assert.equal((await status()).status,'refunded')
  assert.equal((await get('sold'))[2],0)
  assert.equal((await request('resend-email',{pin,ref})).status,409)
@@ -288,6 +288,7 @@ test('prelaunch isolates credentials, owner actions and closed sales even with l
 
 test('Candlelight one and two ticket checkout, signed settlement, email and QR admission',async()=>{
  const {get,book,order,request,advance,mail,webhook,links,env}=setup()
+ env.SANDBOX_EMAIL_FROM='Midnight Pilates <test@example.com>'
  env.ASSETS={fetch:async()=>new Response(readFileSync("public/forme-night.jpg"),{headers:{"content-type":"image/jpeg"}})}
  advance(Date.parse('2027-01-01T15:00Z')-Date.parse('2027-02-03T16:00Z'))
  const event=(await get('admin')).events[0]
@@ -315,6 +316,12 @@ test('Candlelight one and two ticket checkout, signed settlement, email and QR a
   assert.equal(paid.candlelight,true)
   assert.doesNotMatch(JSON.stringify(paid),/PRIVATE FIXTURE/)
   const email=mail.at(-1)
+  assert.equal(email.from,'The Pilates Social HTX <test@example.com>')
+  assert.match(email.subject,/Pilates & R&B · Candlelight with a View/)
+  assert.doesNotMatch(email.subject+email.html+email.text,/Midnight Pilates/i)
+  assert.match(email.text,/Liability Waiver/)
+  assert.ok(email.html.indexOf('Liability Waiver')<email.html.indexOf('cid:qr0'))
+  assert.ok(email.text.includes(event.waiver))
   assert.equal(email.attachments.length,qty+2)
   assert.equal(email.attachments.at(-2).content_id,'skyline')
   assert.match(email.html,/signed liability waiver/)
@@ -609,7 +616,7 @@ test('three tickets bind one buyer and two guest waivers privately and independe
  for(const id of paid.ids)assert.equal(ledger.waiverTexts[ledger.claims[ref].signatures[id].agreement].waiver,event.waiver)
  controls.payment={...payment,refunded_money:payment.amount_money}
  await webhook(controls.payment,true)
- assert.equal((await scan(0)).result,'notfound')
+ assert.equal((await scan(0)).result,'refunded')
  for(const action of ['open','copy','sign'])assert.equal((await request('attendee',{...input,action})).status,404)
  assert.equal((await get('admin/waiver',{ref,id:page.id})).id,page.id)
 })
@@ -635,4 +642,139 @@ test('gifts and past checkout clients never sign for the attendee',async()=>{
   advance(30*86400000)
   assert.equal((await request('attendee',{action:'sign',token,id,agreement,name:'Late Guest',device:crypto.randomUUID(),consent:true})).status,409)
  }
+})
+
+test('Two verified phones share dashboard permissions and one admission ledger, with independent locks',async()=>{
+ const {get,request,env,mail,advance,open,book,webhook}=setup()
+ const origin=env.SANDBOX_URL
+ const headers=cookie=>({cookie,origin,'X-Studio':'1'})
+ const call=(path,d,cookie)=>request(path,d,headers(cookie))
+ const send=(data,cookie='')=>call('admin/session',data,cookie)
+ const token=(res,name)=>res.headers.getSetCookie().find(v=>v.startsWith('__Host-'+name+'=')).split(';')[0]
+ const enroll=async pin=>{
+  const challenge=await send({action:'email',pin})
+  assert.equal(challenge.status,200)
+  assert.deepEqual(mail.at(-1).to,[env.SANDBOX_INBOX])
+  const login=await send({action:'verify',pin,code:mail.at(-1).text.match(/[0-9]{6}/)[0]},token(challenge,'studioVerify'))
+  assert.equal(login.status,200)
+  return {session:token(login,'studio'),device:token(login,'studioDevice')}
+ }
+ const first=await enroll('1463')
+ advance(61000)
+ const second=await enroll('2584')
+ assert.notEqual(first.session,second.session)
+ assert.notEqual(first.device,second.device)
+ await open()
+ const booking=await book(2,3)
+ assert.equal((await webhook(booking.payment)).status,200)
+ for(const seat of (await booking.status()).seats.slice(1)){
+  const token=seat.url.split('#')[1]
+  const {agreement}=await get('attendee',{action:'open',token})
+  await get('attendee',{action:'sign',token,agreement,id:seat.id,device:crypto.randomUUID(),name:'Guest '+seat.id,consent:true})
+ }
+ const door=(phone,d={})=>call('admin/checkin',d,phone.session)
+ const visit=(path,cookie)=>handle(new Request(origin+path,{headers:{cookie}}),{},env,undefined,undefined,()=>Date.parse('2027-02-03T16:01:01Z'))
+ for(const phone of [first,second]){
+  assert.equal((await call('admin',null,phone.session)).status,200)
+  assert.equal((await call('admin/orders',null,phone.session)).status,200)
+  const page=await visit('/admin',phone.session)
+  assert.equal(page.status,200)
+  assert.match(await page.text(),/href="\/checkin#studio"/)
+  const entry=await visit('/admin?next=checkin',phone.session)
+  assert.equal(entry.headers.get('location'),'/checkin#studio')
+ }
+ const list=async phone=>{
+  const response=await door(phone)
+  assert.equal(response.status,200)
+  return (await response.json()).guests
+ }
+ const a=await list(first),b=await list(second)
+ assert.deepEqual(a,b)
+ assert.equal(a.length,3)
+ const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code})).json()).result
+ assert.deepEqual((await Promise.all([scan(first,0),scan(second,0)])).sort(),['already','ok'])
+ assert.deepEqual(await Promise.all([scan(first,1),scan(second,2)]),['ok','ok'])
+ assert.equal((await list(second)).filter(g=>g.in).length,3)
+ assert.equal((await send({action:'lock'},first.session)).status,200)
+ assert.equal((await door(first)).status,401)
+ assert.equal((await door(second)).status,200)
+ assert.equal((await send({action:'pin',pin:'2584'},first.device)).status,401)
+ const again=await send({action:'pin',pin:'1463'},first.device)
+ assert.equal(again.status,200)
+ assert.equal((await door({session:token(again,'studio')})).status,200)
+ advance(1801000)
+ assert.equal((await door(second)).status,401)
+})
+
+test('The dashboard scanner requires an active session, Studio header and same origin in production',async()=>{
+ const {env}=setup()
+ const origin='https://pilatessocialhtx.com'
+ const live={DB:env.DB,PSHTX_CONTEXT:'live',PSHTX_ORIGIN:origin,OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,CHECKIN_PIN:env.SANDBOX_CHECKIN_PIN}
+ const post=(path,data,h)=>handle(new Request(origin+'/api/'+path,{method:'POST',headers:{'content-type':'application/json',...h},body:JSON.stringify(data)}),{},live)
+ const headers={'X-Studio':'1',origin}
+ const login=await post('admin/session',{action:'password',password:live.OWNER_PASSWORD,pin:'7843'},headers)
+ const [device,cookie]=login.headers.getSetCookie().map(s=>s.split(';')[0])
+ const door=h=>post('admin/checkin',{},h)
+ assert.equal((await door(headers)).status,401)
+ assert.equal((await door({...headers,cookie:device})).status,401)
+ assert.equal((await door({...headers,cookie,origin:'https://other.invalid'})).status,403)
+ assert.equal((await door({cookie,origin})).status,403)
+ assert.equal((await door({...headers,cookie})).status,200)
+ assert.equal((await post('checkin',{studio:true},{...headers,cookie})).status,403)
+ assert.equal((await post('checkin',{pin:live.CHECKIN_PIN},{})).status,200)
+ assert.equal((await post('admin/checkin',{pin:live.CHECKIN_PIN},headers)).status,401)
+})
+
+test('Read-only verification, resend destination, delivery status and refunds stay consistent',async()=>{
+ const {open,book,get,request,webhook,controls,mail,env}=setup()
+ await open()
+ const {payment,ref}=await book(2,2)
+ controls.fail=true
+ assert.equal((await webhook(payment)).status,502)
+ assert.equal((await get('admin/orders')).orders[0].mail,undefined)
+ controls.fail=false
+ const d={ref,to:'unrelated@example.com'}
+ assert.equal((await request('admin/tickets-email',d,{})).status,401)
+ assert.equal((await get('admin/tickets-email',d)).delivery,'sandbox inbox')
+ assert.deepEqual(mail.at(-1).to,[env.SANDBOX_INBOX])
+ const order=(await get('admin/orders')).orders[0]
+ assert.ok(order.mail.acceptedAt)
+ assert.equal(order.mail.attachment,'Pilates-Social-Waiver.pdf')
+ await webhook(payment)
+ assert.equal(mail.length,1)
+ const roster=async()=>(await get('admin/checkin',{})).guests
+ const rows=await roster(),scan=(i,extra={})=>get('admin/checkin',{id:rows[i].code,inspect:true,...extra})
+ assert.equal((await scan(0)).result,'ready')
+ assert.equal((await scan(1)).result,'waiver')
+ assert.ok((await roster()).every(g=>!g.in))
+ assert.equal((await scan(0,{inspect:false})).result,'ok')
+ assert.equal((await scan(0,{undo:true})).result,'already')
+ assert.equal((await roster())[0].in,true)
+ assert.equal((await get('admin/checkin',{id:'PS-DEMO.READY'})).result,'notfound')
+ controls.payment={...payment,refunded_money:{amount:4150,currency:'USD'}}
+ await webhook(controls.payment,true)
+ assert.equal((await scan(0)).result,'review')
+ controls.payment.refunded_money=payment.amount_money
+ await webhook(controls.payment,true)
+ assert.equal((await scan(1)).result,'refunded')
+ assert.equal((await request('admin/tickets-email',d)).status,409)
+ assert.equal(mail.length,1)
+})
+
+test('Gift confirmation separates the purchase record from signatures and preserves Unicode fallback',async()=>{
+ const {open,book,webhook,mail}=setup()
+ await open()
+ const gift=await book(2,2,{attending:false})
+ await webhook(gift.payment)
+ const order=mail[0]
+ assert.equal(order.attachments.at(-1).filename,'Pilates-Social-Purchase.pdf')
+ assert.doesNotMatch(order.html,/Waiver Signed|Signed by/)
+ assert.equal(order.html.match(/Sign Waiver &amp; View Ticket/g).length,2)
+ const other=await book(1,1,{name:'梅 <Guest>',signatureName:'梅 <Guest>'})
+ await webhook(other.payment)
+ const receipt=mail.at(-1)
+ assert.match(receipt.html,/梅 &lt;Guest&gt;/)
+ assert.doesNotMatch(receipt.html,/<Guest>/)
+ assert.equal(receipt.attachments.at(-1).filename,'Pilates-Social-Waiver.txt')
+ assert.match(Buffer.from(receipt.attachments.at(-1).content,'base64').toString(),/梅 <Guest>/)
 })

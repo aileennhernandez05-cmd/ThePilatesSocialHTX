@@ -30,3 +30,9 @@ button,a{cursor:pointer}
 #waiverSheet strong{font-size:12px;letter-spacing:.09em}
 #signCode{display:block;width:min(100%,254px);border-radius:14px;margin:12px auto}
 #waiverSheet p{font-size:14px;text-wrap:balance}#waiverSheet button{margin:10px 0 0}
+
+[hidden]{display:none!important}
+.choice,.photo{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 16px;border:1px solid #8e385531;cursor:pointer;border-radius:25px;background:#fffaf6}
+.choice input{width:20px;height:20px;margin:0;accent-color:#571229}
+#modeHint{font-size:14px;margin:6px auto}
+.photo{margin:12px auto}

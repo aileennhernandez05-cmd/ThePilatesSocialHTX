@@ -89,3 +89,17 @@ test('Square imports reject unrelated, duplicate site, changed and over-capacity
  await assert.rejects(t.squareGuests({action:'add',payment:'other',name:'Guest',qty:2,total:8000,review:false}))
  assert.equal((await sold(store,now))[1],2)
 })
+
+test('Old event labels require host confirmation and never import a refunded payment',async()=>{
+ const {init,t,order,p,add}=setup()
+ await init
+ order.line_items[0].name='Midnight Pilates'
+ assert.equal((await t.squareGuests({action:'find'})).matches[0].legacy,true)
+ await assert.rejects(add,/Confirm/)
+ p.refunded_money=p.amount_money
+ assert.deepEqual((await t.squareGuests({action:'find'})).matches,[])
+ const d={action:'add',name:'Guest',payment:'pay',qty:2,total:8000,review:false,confirmEvent:true}
+ await assert.rejects(t.squareGuests(d))
+ delete p.refunded_money
+ assert.equal((await t.squareGuests(d)).added,2)
+})

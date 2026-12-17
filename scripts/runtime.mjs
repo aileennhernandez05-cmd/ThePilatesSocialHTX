@@ -67,7 +67,7 @@ try{
  await call('/api/admin/event',{event:e,revision:0})
  const event=await call('/api/ticket-event')
  assert.equal(event.mode,'sandbox')
- await call('/api/checkout',{type:'ticket',qty:2,cls:1,total:8300,eventId:'test',revision:1,consent:true,signatureName:'Test',waiverVersion:'1',key:crypto.randomUUID(),name:'Test',email:'test@example.com',phone:'555-0100'})
+ await call('/api/checkout',{type:'ticket',qty:2,cls:1,total:8300,eventId:'test',revision:1,consent:true,attending:true,signatureName:'Test',waiverVersion:'1',key:crypto.randomUUID(),name:'Test',email:'test@example.com',phone:'555-0100'})
  assert.ok(ref)
  const eventBody={type:'payment.updated',data:{object:{payment:{id:'payment',order_id:'order',location_id:'venue',status:'COMPLETED',amount_money:{currency:'USD',amount:8300}}}}}
  const sig=createHmac('sha256','fake').update(site+'/api/webhook'+JSON.stringify(eventBody)).digest('base64')
