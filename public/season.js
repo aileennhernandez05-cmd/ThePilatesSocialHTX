@@ -124,7 +124,8 @@
 ;(()=>{
  const winter=document.querySelector('#winter'),bells=winter.querySelector('.bells')
  const Context=window.AudioContext||window.webkitAudioContext
- if(!Context||!window.IntersectionObserver)return
+ const ring=document.querySelector('#ringBells')
+ if(!Context||!window.IntersectionObserver){ring.hidden=true;bells.disabled=true;return}
  let ctx,buffer,source,gain,inside=false,played=false,last=-Infinity
  function sleigh(){
   const rate=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(rate*1.65),rate),out=b.getChannelData(0)
@@ -155,13 +156,14 @@
   }
   let peak=0
   for(const x of out)peak=Math.max(peak,Math.abs(x))
-  for(let i=0;i<out.length;i++)out[i]*=.34/peak
+  for(let i=0;i<out.length;i++)out[i]=.85*Math.tanh(1.85*out[i]/peak)
   return b
  }
- function play(){
-  if(!inside||played||ctx?.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
+ function play(manual=false){
+  if((!manual&&(!inside||played))||ctx?.state!=='running'||document.hidden||document.querySelector('dialog[open]'))return
   played=true
-  if(performance.now()-last<3500)return
+  if(!manual&&performance.now()-last<2200)return
+  fade()
   last=performance.now()
   buffer??=sleigh()
   source=ctx.createBufferSource()
@@ -170,13 +172,13 @@
   source.connect(gain).connect(ctx.destination)
   source.start()
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-   bells.animate([{rotate:'0deg'},{rotate:'-8deg',offset:.12},{rotate:'7deg',offset:.26},{rotate:'-10deg',offset:.51},{rotate:'5deg',offset:.7},{rotate:'0deg'}],{duration:840,easing:'ease-in-out'})
+   bells.querySelector('img').animate([{rotate:'0deg'},{rotate:'-8deg',offset:.12},{rotate:'7deg',offset:.26},{rotate:'-10deg',offset:.51},{rotate:'5deg',offset:.7},{rotate:'0deg'}],{duration:840,easing:'ease-in-out'})
  }
- function unlock(){
+ function unlock(manual=false){
   try{
    ctx??=new Context()
-   if(ctx.state==='running')play()
-   else ctx.resume().then(play).catch(()=>{})
+   if(ctx.state==='running')play(manual)
+   else ctx.resume().then(()=>play(manual)).catch(()=>{})
   }catch{}
  }
  function fade(){
@@ -186,11 +188,15 @@
   source.stop(t+.12)
   source=null
  }
- for(const type of ['touchend','click','keydown'])addEventListener(type,unlock,{passive:true})
+ for(const el of [bells,ring])el.addEventListener('click',()=>unlock(true))
+ for(const type of ['touchend','click','keydown','pointerdown'])addEventListener(type,e=>{
+  if(e.target.closest?.('.bells,#ringBells,#watch'))return
+  unlock()
+ },{passive:true})
  new IntersectionObserver(([entry])=>{
-  if(entry.intersectionRatio>=.45){inside=true;play()}
+  if(entry.intersectionRatio>=.35){inside=true;if(ctx)unlock()}
   if(entry.intersectionRatio<.08){inside=false;played=false;fade()}
- },{threshold:[0,.08,.45]}).observe(winter.querySelector('.season'))
+ },{threshold:[0,.08,.35]}).observe(winter.querySelector('.season'))
  document.addEventListener('visibilitychange',()=>{if(document.hidden)fade()})
  document.querySelector('#watch').addEventListener('click',fade)
  addEventListener('pagehide',fade)

@@ -217,7 +217,9 @@ header.dark.raised:before{background:#470619b8}
 .season{position:relative}
 .titleArt{width:min(82vw,94svh,890px);margin:clamp(78px,12svh,144px) auto 4svh;position:relative;container-type:inline-size}
 .titleArt h2{font:normal 23cqw/1.27 Pen,cursive;letter-spacing:-.035em;transform:rotate(-6deg);padding-right:.12em;color:#fff4db;text-shadow:0 4px 18px #37031555}
-.bells{position:absolute;width:21%;left:43%;bottom:88%;transform-origin:50% 10%;filter:drop-shadow(0 5px 7px #3402086b)}
+.bells img{display:block;width:100%;height:auto}
+#ringBells{min-height:44px;margin:0 auto;display:block;color:#fff4db;font:inherit;font-size:13px;letter-spacing:.04em}
+.bells{position:absolute;z-index:2;cursor:pointer;padding:0;background:none;border:0;width:21%;left:43%;bottom:88%;transform-origin:50% 10%;filter:drop-shadow(0 5px 7px #3402086b)}
 .wire{position:absolute;inset:0;width:100%;height:auto;overflow:visible;stroke:#c18a4e;stroke-width:.95}
 .wire circle{fill:#fffadd;stroke:#ffc86b;filter:drop-shadow(0 0 4px #ffbc45) drop-shadow(0 0 7px #ffac36)}
 .season h3{font:500 clamp(34px,4vw,66px)/1 House,serif;letter-spacing:-.04em;margin:0 0 16px}
@@ -230,7 +232,7 @@ header.dark.raised:before{background:#470619b8}
 @keyframes write{from{clip-path:inset(-15% 102% -15% -10%)}to{clip-path:inset(-15% -10% -15% -10%)}}
 @media(prefers-reduced-motion:no-preference){
  .visible .snow span{animation:flakes linear infinite}
- .visible .bells{animation:sway 3s ease-in-out infinite}
+ .visible .bells img{transform-origin:50% 10%;animation:sway 3s ease-in-out infinite}
  .visible .wire circle{animation:light 2.1s ease-in-out infinite}
  .visible .titleArt h2{animation:write 1.6s cubic-bezier(.3,.5,.1,1) both}
 }
