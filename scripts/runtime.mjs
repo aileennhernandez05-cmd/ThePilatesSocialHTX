@@ -43,7 +43,19 @@ try{
  assert.deepEqual(await call('/api/admin/verify-square',{}),{verified:true})
  assert.equal((await call('/api/admin')).stats.sold,0)
  assert.equal((await mf.dispatchFetch(site+'/admin')).status,401)
- assert.match(await call('/'),/Owner dashboard/)
+ const home=await call('/')
+ assert.match(home,/<a href="\/admin"[^>]*aria-label="Dashboard"/)
+ assert.match(home,/<footer>[\s\S]*?<a href="\/about">Meet the hosts<\/a>/)
+ for(const path of ['/','/about','/contact','/events','/events/mats-and-mistletoe','/vendors']){
+  const html=path==='/'?home:await call(path)
+  assert.doesNotMatch(html,/\b(?:lead|primary|head|co)[ -]?host\b/i,path)
+  if(path!=='/')assert.ok(html.includes('Hosted by Aileen &amp; Analie'),path)
+  const schema=JSON.parse(html.match(/<script type="application\/ld\+json">(.+?)<\/script>/)[1])
+  const hosts=schema['@graph'].filter(node=>node['@type']==='Person')
+  for(const name of ['Aileen','Analie']){
+   assert.equal(hosts.find(person=>person.name===name)?.jobTitle,'Host',path+' '+name)
+  }
+ }
  assert.match(await call('/events'),/Houston Pilates events/)
  assert.match(await call('/vendors'),/canonical/)
  assert.match(await call('/sitemap.xml'),/mats-and-mistletoe/)
