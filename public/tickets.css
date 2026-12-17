@@ -340,16 +340,14 @@ body:has(#details:not([hidden])) #share{visibility:hidden}
 #details .heading{position:static;clip-path:none;height:auto;width:auto;overflow:visible;margin:0}
 #stepTitle{font:400 clamp(32px,4vw,42px)/1.1 House;letter-spacing:-.045em}
 #details .selection{border:none;min-height:44px;margin:0 0 12px;padding:0;color:var(--text);font-size:14px}
-#details u,#readTerms{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ad7985}
+#details u{text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ad7985}
 #contact{display:grid;gap:19px}
 #guest #contact label{margin:0;font-size:13px;color:var(--text)}
 #guest #contact input:not([type=checkbox]){padding:7px 0 10px}
-#contact .terms{display:flex;align-items:center;gap:4px}
-#readTerms{font-size:13px}
-#termsDialog{width:min(88vw,420px);border:0;border-radius:22px;background:var(--paper);padding:32px;color:var(--ink)}
-#termsDialog::backdrop{background:#28121e77;backdrop-filter:blur(5px)}
-#termsDialog h2{font:normal 32px/1.08 House}
-#termsDialog p{margin:19px 0 28px;font-size:15px;line-height:1.65}
+#contact .terms{padding-top:5px}
+#termsTitle{font:400 24px/1.2 House;letter-spacing:-.025em;color:var(--ink)}
+#contact #waiver{font-size:14px;line-height:1.55;color:var(--text);margin:9px 0 6px}
+#guest #contact .accept{color:var(--ink);line-height:1.4}
 #payment{min-height:267px}
 #cardBox{display:flex;flex-direction:column;margin:24px 0}
 #cardBox .payHeading{order:3;margin:16px 0 0;justify-content:center}

@@ -89,7 +89,7 @@ async function load(keepReceipt=false){
   const next=preview?{
    title:'Candlelight with a View',date:'2027-01-22',venue:'Forme HTX',start:'19:00',candlelight:true,mode:'preview',window:'open',
    sessions:[{at:'19:00',maxOrder:4}],price:4000,fee:150,limit:4,square:true,
-   waiver:'In a real booking, you review the participation and sales terms here. This preview records no agreement.'
+   waiver:'I understand Pilates involves physical activity and I participate at my own risk, and release The Pilates Social HTX, its instructors and venue from liability for injury. All sales are final unless approved by The Pilates Social.'
   }:await get('/api/ticket-event')
   if(current!==serial)return
   event=next
@@ -198,10 +198,6 @@ function showStep(next,animate=true){
   $('stepTitle').animate([{opacity:0},{opacity:1}],opts)
  }
  if(stub.getBoundingClientRect().top<0)window.scrollTo({top:0,behavior:motion?'smooth':'instant'})
-}
-if($('readTerms')){
- $('readTerms').onclick=()=>$('termsDialog').showModal()
- $('dismissTerms').onclick=()=>$('termsDialog').close()
 }
 let disposeWallets,wallet,methodType='card'
 const methods=$('methods')
