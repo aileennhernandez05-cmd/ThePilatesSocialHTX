@@ -370,3 +370,12 @@ body:has(#details:not([hidden])) #share{visibility:hidden}
  #details .selection{margin-bottom:3px}
  #guest #contact input:not([type=checkbox]){padding:4px 0 6px}
 }
+
+/* Keep all other codes entirely off screen while the guest presents a pass. */
+.passPicker{display:flex;gap:3px;margin:16px auto 4px;background:#f7e5e6;border-radius:30px;padding:3px}
+.passPicker button{flex:1;min-width:0;border-radius:26px;font-size:clamp(11px,3.2vw,14px);color:var(--ink)}
+.passPicker button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#qrList.groupPasses{gap:0;scrollbar-width:none;overscroll-behavior-x:contain}
+#qrList.groupPasses figure{flex:0 0 100%;background:white;border-radius:18px;padding:15px 4px 18px;scroll-snap-stop:always}
+#qrList.groupPasses strong{display:block;font-size:12px;font-weight:500;letter-spacing:.15em;text-transform:uppercase}
+#qrList.groupPasses img{width:min(226px,92%);margin:6px auto 4px}

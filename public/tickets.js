@@ -381,6 +381,7 @@ async function status(){
  if(!attempts){
  $('receiptMode').textContent='Your reservation'
  $('qrList').replaceChildren()
+ document.querySelector('.passPicker')?.remove()
  showReceipt('Checking payment','Waiting for Square to confirm.','')
  }
  try{
@@ -395,13 +396,42 @@ async function status(){
   if(!text[answer.status])throw Error()
   $('receiptMode').textContent=live?'The Pilates Social HTX':'Square Sandbox'
   const help=live?(answer.emailed?'Your confirmation is on its way.':'For help, contact thepilatessocialhtx@gmail.com.'):'Test only. No event entry.'
-  showReceipt(text[answer.status],paid?'Show one code per person.':check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
+  showReceipt(text[answer.status],paid?(answer.ids.length>1?'One code per person. Send each guest a different ticket screenshot.':'Show your code at check-in.'):check?'Check again before trying another payment.':'This order has no active tickets.',help,check?'Check again':'Back to events',check?()=>{attempts=0;status()}:()=>location.assign('/#events'))
   if(paid){
    chime();stamp(answer.name)
+   const codes=$('qrList'),total=answer.ids.length
+   codes.replaceChildren()
+   codes.classList.toggle('groupPasses',total>1)
+   if(total>1){
+    const tabs=document.createElement('div')
+    tabs.className='passPicker'
+    tabs.setAttribute('role','group')
+    tabs.setAttribute('aria-label','Select a ticket')
+    codes.before(tabs)
+    const mark=i=>Array.from(tabs.children).forEach((b,n)=>b.setAttribute('aria-pressed',String(n===i)))
+    for(let n=0;n<total;n++){
+     const button=document.createElement('button')
+     button.type='button'
+     button.textContent='Ticket '+(n+1)
+     button.onclick=()=>{
+      codes.scrollTo({left:codes.clientWidth*n,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+      mark(n)
+     }
+     tabs.append(button)
+    }
+    mark(0)
+    codes.onscroll=()=>mark(Math.round(codes.scrollLeft/Math.max(1,codes.clientWidth)))
+   }
    for(const [index,id] of answer.ids.entries()){
     const pass=document.createElement('figure'),img=new Image(),caption=document.createElement('figcaption')
     img.src=answer.qrs[index];img.alt='Admission code '+(index+1)
-    caption.textContent=id;pass.append(img,caption);$('qrList').append(pass)
+    caption.textContent=id
+    if(total>1){
+     const number=document.createElement('strong')
+     number.textContent='Ticket '+(index+1)+' of '+total
+     pass.append(number)
+    }
+    pass.append(img,caption);codes.append(pass)
    }
   }
  }catch{

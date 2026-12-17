@@ -189,7 +189,7 @@ function display(){
  document.body.dataset.page=String(position)
  document.body.classList.toggle("holiday",position===5)
  panels.forEach((p,n)=>p.hidden=position!==n)
- document.title=names[position]+' | The Pilates Social HTX'
+ document.title=position?names[position]+' | The Pilates Social HTX':'The Pilates Social HTX'
  document.querySelectorAll('nav a,.items a').forEach(link=>link.setAttribute('aria-current',link.hash===routes[position]?'page':'false'))
  stage.classList.toggle('inside',!!position)
  show(location.hash==='#reformer'?1:[lastHome,2,3,0,3,2,0,0][position])

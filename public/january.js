@@ -67,14 +67,20 @@ let away=false,touch=null
 const januaryVisible=()=>document.body.classList.contains('night')&&!heroSlide.hidden
 const inJanuary=()=>!away&&!document.hidden&&januaryVisible()&&!document.querySelector('dialog[open]')
 let context,gain,buffer,decode,track,startedAt=0,offset=0,stopTimer
+let firstStart=true,media=null,retryTimer,attempts=0
+function requestPlayback(){
+ // Select the media audio session before iOS starts the graph.
+ try{if(navigator.audioSession?.type==='auto')navigator.audioSession.type='playback'}catch{}
+}
 const trackRate=1
 async function decodeTrack(){
- const result=await fetch('/candlelight.mp3',{credentials:'omit'})
+ const result=await fetch('/candlelight.mp3',{credentials:'omit',priority:'high',signal:AbortSignal.timeout?.(12000)})
  if(!result.ok)throw new Error('Audio unavailable')
  return context.decodeAudioData(await result.arrayBuffer())
 }
 function stopTrack(){
  clearTimeout(stopTimer);
+ if(media){media.pause();target=-1;return}
  if(!track)return;
  offset=(offset+Math.max(0,context.currentTime-startedAt)*trackRate)%buffer.duration;
  track.stop();track.disconnect();track=null
@@ -90,19 +96,23 @@ function visibleFraction(){
 }
 let target=-1;
 function syncTrack(gesture=false){
- if(!gain||!buffer)return;
+ if(!gain||(!buffer&&!media))return;
  const suspended=context.state!=='running';
  const visible=muted?0:visibleFraction();
  if(suspended&&(!gesture||context.state!=='suspended'||!visible)){
-  if(track&&!visible)stopTrack();
+  if((track||media)&&!visible)stopTrack();
   return
  }
  // Half the slide gives about -10 dB. At a tenth it is roughly -33 dB.
  const volume=Math.pow(visible,1.65);
- if(volume===0?(!track||target===0):(track&&volume===target))return;
+ if(media&&volume&&!suspended&&media.paused&&gesture)startMedia()
+ const active=track||(media&&!media.paused)
+ if(volume===0?(!active||target===0):(active&&volume===target))return;
  clearTimeout(stopTimer);
  const now=context.currentTime;
- if(!track){
+ if(media){
+  if(volume&&media.paused)startMedia()
+ }else if(!track){
   track=context.createBufferSource();track.loop=true;
   track.buffer=buffer;track.playbackRate.value=trackRate;
   // A separate envelope keeps the entry gentle even if a swipe interrupts it.
@@ -133,7 +143,8 @@ function remember(value){
 }
 function paintMix(){
  document.body.toggleAttribute('data-music-muted',muted)
- const playing=ready&&!muted
+ const playing=ready&&!muted&&inJanuary()&&visibleFraction()>0&&!!(track||(media&&!media.paused))
+ note.toggleAttribute('data-waiting',!playing&&!muted&&inJanuary()&&visibleFraction()>0)
  const label=playing?'Mute music':'Play music'
  note.hidden=heroSlide.hidden||!['0','3'].includes(document.body.dataset.page)
  note.title=label
@@ -146,16 +157,47 @@ function syncAudio(){
 }
 function audioState(){
  const running=context?.state==='running'
- if(!running&&ready&&track)stopTrack()
- ready=!!(buffer&&running)
- if(ready&&!muted&&navigator.audioSession?.type==='auto'){
-  try{navigator.audioSession.type='playback'}catch{}
- }
+ if(!running&&ready)stopTrack()
+ ready=!!(running&&(buffer||media&&!media.paused))
  syncAudio()
+ if(firstStart&&ready&&!muted&&target>0){
+  firstStart=false
+  // Give a late audio unlock the same full window as a fresh visit.
+  schedule()
+ }
+}
+// A native source is a backup for failed MP3 decoding. It still passes
+// through the same gain node so volume follows scroll position on iPhone.
+function startMedia(){
+ if(!media||!media.paused||!inJanuary()||muted||!visibleFraction())return
+ media.play().then(audioState,()=>{ready=false;paintMix()})
+}
+function useStream(){
+ if(media||buffer||!context)return
+ try{
+  const audio=new Audio('/candlelight.mp3')
+  audio.loop=true
+  audio.setAttribute('playsinline','')
+  const input=context.createMediaElementSource(audio)
+  const fade=context.createGain()
+  fade.gain.value=0
+  input.connect(fade).connect(gain)
+  audio.onplaying=()=>{
+   fade.gain.cancelScheduledValues(context.currentTime)
+   fade.gain.setValueAtTime(0,context.currentTime)
+   fade.gain.linearRampToValueAtTime(1,context.currentTime+2)
+   audioState()
+  }
+  audio.onerror=()=>{ready=false;paintMix()}
+  media=audio
+  wakeAudio()
+ }catch{paintMix()}
 }
 function wakeAudio(gesture=false){
- if(muted||away||document.hidden||ready)return
+ if(muted||away||document.hidden)return
+ if(ready&&context?.state==='running'&&!media)return
  try{
+  requestPlayback()
   if(!context){
    context=new (window.AudioContext||window.webkitAudioContext)()
    gain=context.createGain()
@@ -163,28 +205,42 @@ function wakeAudio(gesture=false){
    gain.connect(context.destination)
    context.onstatechange=audioState
   }
-  // Decode independently. On iOS the initial resume promise can stay
-  // pending until a later gesture, even after the file is ready.
-  if(!decode&&!buffer){
+  if(!decode&&!buffer&&!media){
+   clearTimeout(retryTimer)
    decode=decodeTrack().then(audio=>{
     buffer=audio
     audioState()
-   }).catch(()=>{decode=null})
+   }).catch(()=>{
+    decode=null
+    if(++attempts<2)retryTimer=setTimeout(()=>wakeAudio(),500)
+    else useStream()
+   })
   }
   if(context.state!=='running'){
    if(gesture||!starting){
     starting=true
-    context.resume().then(audioState,()=>{}).finally(()=>{starting=false})
+    context.resume().then(audioState,paintMix).finally(()=>{starting=false})
    }
-   // Schedule the actual track in the input handler when already decoded.
-   // A suspended context stays silent unless the browser grants playback.
-   if(gesture&&buffer)syncTrack(true)
-  }else if(buffer)audioState()
- }catch{starting=false;audioState()}
+   if(gesture){
+    // iOS can require a source to start synchronously in the event.
+    // Prime even if the audio download has not finished.
+    if(!buffer){
+     const prime=context.createBufferSource()
+     prime.buffer=context.createBuffer(1,1,context.sampleRate)
+     prime.connect(gain)
+     prime.onended=()=>prime.disconnect()
+     prime.start(0)
+    }
+    if(media)startMedia()
+    else if(buffer)syncTrack(true)
+   }
+  }else if(media)startMedia()
+  else if(buffer)audioState()
+ }catch{starting=false;paintMix()}
 }
 const capture={passive:true,capture:true}
 function firstInteraction(e){
- if(!e.isTrusted||muted||ready||note.contains(e.target))return
+ if(!e.isTrusted||muted||(ready&&context?.state==='running')||note.contains(e.target))return
  wakeAudio(true)
 }
 // Browsers may cancel pointer events in favor of native vertical scrolling.
@@ -216,19 +272,23 @@ for(const type of ['pointerdown','pointerup','touchend','keydown','click']){
  addEventListener(type,firstInteraction,capture)
 }
 note.onclick=()=>{
- if(ready&&!muted){
+ if(note.getAttribute('aria-pressed')==='true'&&context?.state==='running'){
   remember(true)
   starting=false
  }else{
   remember(false)
+  if(!januaryVisible())show(0)
+  if(visibleFraction()<.8)heroSlide.scrollIntoView({block:'start',behavior:'instant'})
+  if(media?.error)media.load()
   wakeAudio(true)
+  schedule()
  }
  syncAudio()
 }
 let frame=0
 function fadeMix(){
  if(frame)return
- frame=requestAnimationFrame(()=>{frame=0;syncTrack()})
+ frame=requestAnimationFrame(()=>{frame=0;syncAudio()})
 }
 heroSlide.addEventListener('touchstart',e=>{
  touch=e.touches.length===1?e.touches[0]:null
@@ -254,6 +314,8 @@ const scene=()=>{
 new MutationObserver(scene).observe(document.body,{attributeFilter:['class','data-page']})
 new MutationObserver(scene).observe(document.body,{subtree:true,attributeFilter:['open']})
 document.addEventListener('visibilitychange',scene)
+addEventListener('focus',scene)
+navigator.audioSession?.addEventListener?.('statechange',()=>{if(navigator.audioSession.state==='active')scene()})
 addEventListener('pagehide',()=>{away=true;scene();stopTrack()})
 addEventListener('pageshow',()=>{away=false;scene()})
 scene()

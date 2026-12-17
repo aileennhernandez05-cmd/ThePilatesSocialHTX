@@ -130,3 +130,10 @@ body[data-page] header.dark .access{color:var(--ink);background:var(--blush)}
  #switch button{font-size:10px;padding-inline:6px}
  body.night #nightCopy div{bottom:calc(10svh + env(safe-area-inset-bottom))}
 }
+
+#listen[data-waiting] svg{opacity:1}
+#listen[data-waiting]:before{opacity:.085}
+@media(prefers-reduced-motion:no-preference){
+ #listen[data-waiting]:after{content:"";position:absolute;inset:5px;border:1px solid currentColor;border-radius:50%;pointer-events:none;animation:noteWake 2.6s ease-out 3}
+ @keyframes noteWake{from{opacity:.38;transform:scale(.87)}75%,to{opacity:0;transform:scale(1.24)}}
+}
