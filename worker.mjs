@@ -5,6 +5,8 @@ import adminHTML from './lib/admin.mjs'
 import {ideaApi} from './lib/ideas.mjs'
 import {hostedStore,change} from './lib/store.mjs'
 import {recordVisit,configuration,verifySandbox,calendar,publicEvent,saveEvent,sold,tickets,requireOK,hash,same} from './lib/core.mjs'
+// Phone walkthrough. Only the fixed demo and its media are available without Studio credentials.
+const demoFiles=new Set(["anton.woff2", "bells.webp", "december/bloom.jpg", "december/mirror.webp", "december/mistletoe.mp4", "december/mistletoe.webp", "december/skyline.webp", "december/social.mp4", "december/socks.webp", "december/table.webp", "december/totes.webp", "december/welcome.webp", "leckerli-one.woff2", "mix-duo.webp", "ps.svg", "sans.ttf", "script.ttf", "seal.webp", "serif.ttf", "silk.webp", "toast.webp"])
 const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'private,no-store','Referrer-Policy':'no-referrer',...headers}})
 async function body(req,max=65536){
  requireOK(req.headers.get('content-type')?.startsWith('application/json')&&!['cross-site','same-site'].includes(req.headers.get('sec-fetch-site')),403)
@@ -45,6 +47,19 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
+  if(p==='/listen-preview.html'||p==='/mix-duo.webp'||p==='/listen'||p.startsWith('/listen/')){
+   const file=p==='/listen'?'listen-preview.html':p.slice('/listen/'.length)
+   if(env.PSHTX_CONTEXT!=='sandbox'||req.method!=='GET'||(p!=='/listen'&&!demoFiles.has(file)))return new Response(null,{status:404})
+   const headers=new Headers()
+   if(req.headers.has('Range'))headers.set('Range',req.headers.get('Range'))
+   const asset=await env.ASSETS.fetch(new Request(new URL('/'+file,url.origin),{headers}))
+   const result=new Response(asset.body,asset)
+   result.headers.set('X-Robots-Tag','noindex, nofollow, noarchive')
+   result.headers.set('Cache-Control','no-store')
+   result.headers.set('Referrer-Policy','strict-origin-when-cross-origin')
+   result.headers.set('X-Frame-Options','DENY')
+   return result
+  }
   const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
   // Serve only Square's public Apple association file, including on the private staging host.
