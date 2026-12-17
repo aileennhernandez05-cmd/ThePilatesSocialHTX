@@ -1,9 +1,20 @@
 const $=id=>document.getElementById(id)
 let pin='',guests=[],scanner,busy=false,epoch=0,lastCode=null,lastSeen=0,refreshId=0
+let studio=false,timer,syncing=false
+const active=()=>studio||!!pin
 async function call(data={}){
  const version=epoch
- const res=await fetch('/api/checkin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,...data})})
+ const res=await fetch(studio?'/api/admin/checkin':'/api/checkin',{
+  method:'POST',cache:'no-store',credentials:'same-origin',
+  headers:{'Content-Type':'application/json',...(studio?{'X-Studio':'1'}:{})},
+  body:JSON.stringify(studio?data:{pin,...data})
+ })
  if(version!==epoch)throw Error('Locked')
+ if(studio&&[401,403].includes(res.status)){
+  lock()
+  message('Dashboard locked','Sign in again or use the door PIN.','attention')
+  throw Error('Dashboard locked')
+ }
  if(!res.ok)throw Error(res.status===403?'Check your PIN.':res.status===429?'Too many attempts. Try later.':'Unable to reach check-in.')
  return res.json()
 }
@@ -48,16 +59,30 @@ function render(){
   $('rows').append(button)
  }
 }
-async function refresh(){
+async function refresh(background=false){
  const version=epoch
  const id=++refreshId
  const data=await call()
- if(version!==epoch||id!==refreshId)return
- guests=groupTickets(data.guests)
- $('login').hidden=true
+ if(version!==epoch||id!==refreshId||background&&busy)return
+ const next=groupTickets(data.guests)
+ if(background&&JSON.stringify(next)===JSON.stringify(guests))return
+ guests=next
+ $('access').hidden=true
  $('guestList').hidden=false
+ $('dashboard').hidden=!studio
+ $('lock').textContent=studio?'Lock dashboard and scanner':'Lock'
  render()
 }
+// Keep both phones current without replacing a host's in-progress scan.
+async function sync(){
+ if(!active()||busy||syncing||document.hidden||$('guestList').hidden)return
+ const version=epoch
+ syncing=true
+ try{await refresh(true)}
+ catch{if(epoch===version&&!busy)message('Guest list may be out of date','Refresh before manual entry.','attention')}
+ finally{syncing=false}
+}
+document.addEventListener('visibilitychange',sync)
 function message(title,detail='',state='notice'){
  const result=$('result')
  result.dataset.state=state
@@ -80,7 +105,7 @@ function outcome(r,stale=false,refreshing=false){
  message(title,info+(stale?' · Refresh the guest list.':''),r.result==='ok'?'ok':r.result==='undone'?'notice':'attention')
 }
 async function scan(id,undo=false,verified=false){
- if(busy||!pin||!id)return
+ if(busy||!active()||!id)return
  const version=epoch
  busy=true
  $('refresh').disabled=true
@@ -106,29 +131,45 @@ async function scan(id,undo=false,verified=false){
 }
 function onCode(text){
  if(!/^PS2\.[RS][0-9a-f]{32}\.[0-9a-f]{40}$/.test(text)){
-  if(!busy&&pin)message('No active ticket','Show a Pilates Social QR code.','attention')
+  if(!busy&&active())message('No active ticket','Show a Pilates Social QR code.','attention')
   return
  }
  const now=performance.now()
  if(text===lastCode&&now-lastSeen<1350){lastSeen=now;return}
- if(busy||!pin)return
+ if(busy||!active())return
  lastCode=text;lastSeen=now
  scan(text)
 }
-$('login').onsubmit=async e=>{
- e.preventDefault()
- pin=$('pin').value
+async function openList(fromDashboard){
+ const version=++epoch
+ studio=fromDashboard
+ pin=studio?'':$('pin').value
  $('pin').value=''
- $('result').textContent=''
- try{await refresh()}catch(e){error(e);pin=''}
+ $('access').hidden=true
+ message('Opening guest list…')
+ try{
+  await refresh()
+  if(version!==epoch)return
+  $('result').textContent=''
+  timer=setInterval(sync,15000)
+ }catch(e){
+  if(version!==epoch)return
+  lock()
+  error(e)
+ }
 }
-$('refresh').onclick=()=>refresh().catch(error)
+$('login').onsubmit=e=>{e.preventDefault();openList(false)}
+$('refresh').onclick=async()=>{
+ const version=epoch
+ try{await refresh();if(version===epoch&&!busy)$('result').textContent=''}
+ catch(e){if(version===epoch)error(e)}
+}
 $('search').oninput=render
 // On a missed frame, retry with a different reader locally. Only a decoded
 // ticket string goes to check-in. Never store or upload a camera image.
 let lastFrame=0,frame
 function readFrame(){
- if(!pin||!scanner||busy||!window.jsQR||performance.now()-lastFrame<280)return
+ if(!active()||!scanner||busy||!window.jsQR||performance.now()-lastFrame<280)return
  const video=$('camera').querySelector('video')
  if(!video||video.readyState<2||!video.videoWidth)return
  lastFrame=performance.now()
@@ -155,20 +196,37 @@ $('toggle').onclick=async()=>{
  try{
   const camera=scanner=new Html5Qrcode('camera')
   await camera.start({facingMode:'environment'},{fps:7},text=>{if(scanner===camera)onCode(text)},readFrame)
-  if(scanner!==camera||!pin){await camera.stop();return}
+  if(scanner!==camera||!active()){await camera.stop();return}
   $('toggle').textContent='Stop camera'
  }catch{await stop();error(Error('Use the guest list or allow camera access.'))}
 }
 function lock(){
- epoch++;busy=false;lastCode=null
+ epoch++;busy=false;lastCode=null;studio=false;clearInterval(timer)
  $('refresh').disabled=false
  $('rows').inert=false
  pin='';guests=[]
  $('search').value=''
  $('result').textContent=''
  $('guestList').hidden=true
- $('login').hidden=false
+ $('access').hidden=false
  render();stop().catch(()=>{})
 }
-$('lock').onclick=lock
+$('lock').onclick=async()=>{
+ const closeSession=studio
+ lock()
+ if(!closeSession)return
+ const version=epoch
+ $('access').hidden=true
+ try{
+  const res=await fetch('/api/admin/session',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'1'},body:JSON.stringify({action:'lock'}),keepalive:true})
+  if(!res.ok)throw Error()
+  if(version===epoch)message('Dashboard locked')
+ }catch{if(version===epoch)message('Scanner closed','Dashboard could still be open. Reconnect and lock it before sharing this phone.','attention')}
+ finally{if(version===epoch)$('access').hidden=false}
+}
 addEventListener('pagehide',lock)
+// This fragment only chooses a sign-in method. The server validates every request.
+if(location.hash==='#studio'){
+ history.replaceState(null,'',location.pathname)
+ openList(true)
+}
