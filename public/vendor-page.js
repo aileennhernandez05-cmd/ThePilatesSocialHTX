@@ -22,7 +22,7 @@ if(code){
    if(!r.ok||!(await r.json()).received)throw Error()
    $('pitch').hidden=true
    $('pitch').reset()
-   statusLine.textContent='Application received. If approved for a pop-up, look for a private invitation from your host.'
+   statusLine.textContent='Application received. If approved for a pop-up, look for a private invitation from the hosts.'
   }catch{statusLine.textContent='We couldn’t confirm your application. Check your details and try again.'}
   finally{submit.disabled=false}
  }
@@ -37,7 +37,7 @@ async function booking(action){
   $('brand').textContent=v.booked?'You’re booked!':v.brand
   const date=new Date(v.date+'T12:00:00').toLocaleDateString('en-US',{dateStyle:'long'})
   $('details').textContent=[v.booked?v.brand:'',v.title,date,v.venue].filter(Boolean).join(' · ')
-  $('terms').textContent=v.booked?'Your vendor spot is reserved. Save this link for your records. No payment was collected.':'Reserve one vendor spot. Any fees are arranged separately with your host.'
+  $('terms').textContent=v.booked?'Your vendor spot is reserved. Save this link for your records. No payment was collected.':'Reserve one vendor spot. Any fees are arranged separately with the hosts.'
   $('reserve').hidden=v.booked
  }catch(e){
   $('brand').textContent='Vendor invitation'
