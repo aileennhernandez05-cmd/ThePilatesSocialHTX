@@ -527,3 +527,79 @@ test('Wallet settings are opt-in and scoped to this Square environment',async()=
  const e=await f.get('ticket-event')
  assert.deepEqual(e.square,{appId:'sandbox-fixture',locationId:'venue',googlePay:true,applePay:true})
 })
+
+test('Two verified phones share dashboard permissions and one admission ledger, with independent locks',async()=>{
+ const {request,env,mail,advance,open,book,webhook}=setup()
+ const origin=env.SANDBOX_URL
+ const headers=cookie=>({cookie,origin,'X-Studio':'1'})
+ const call=(path,d,cookie)=>request(path,d,headers(cookie))
+ const send=(data,cookie='')=>call('admin/session',data,cookie)
+ const token=(res,name)=>res.headers.getSetCookie().find(v=>v.startsWith('__Host-'+name+'=')).split(';')[0]
+ const enroll=async pin=>{
+  const challenge=await send({action:'email',pin})
+  assert.equal(challenge.status,200)
+  assert.deepEqual(mail.at(-1).to,[env.SANDBOX_INBOX])
+  const login=await send({action:'verify',pin,code:mail.at(-1).text.match(/[0-9]{6}/)[0]},token(challenge,'studioVerify'))
+  assert.equal(login.status,200)
+  return {session:token(login,'studio'),device:token(login,'studioDevice')}
+ }
+ const first=await enroll('1463')
+ advance(61000)
+ const second=await enroll('2584')
+ assert.notEqual(first.session,second.session)
+ assert.notEqual(first.device,second.device)
+ await open()
+ const booking=await book(2,3)
+ assert.equal((await webhook(booking.payment)).status,200)
+ const door=(phone,d={})=>call('admin/checkin',d,phone.session)
+ const visit=(path,cookie)=>handle(new Request(origin+path,{headers:{cookie}}),{},env,undefined,undefined,()=>Date.parse('2027-02-03T16:01:01Z'))
+ for(const phone of [first,second]){
+  assert.equal((await call('admin',null,phone.session)).status,200)
+  assert.equal((await call('admin/orders',null,phone.session)).status,200)
+  const page=await visit('/admin',phone.session)
+  assert.equal(page.status,200)
+  assert.match(await page.text(),/href="\/checkin#studio"/)
+  const entry=await visit('/admin?next=checkin',phone.session)
+  assert.equal(entry.headers.get('location'),'/checkin#studio')
+ }
+ const list=async phone=>{
+  const response=await door(phone)
+  assert.equal(response.status,200)
+  return (await response.json()).guests
+ }
+ const a=await list(first),b=await list(second)
+ assert.deepEqual(a,b)
+ assert.equal(a.length,3)
+ const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code})).json()).result
+ assert.deepEqual((await Promise.all([scan(first,0),scan(second,0)])).sort(),['already','ok'])
+ assert.deepEqual(await Promise.all([scan(first,1),scan(second,2)]),['ok','ok'])
+ assert.equal((await list(second)).filter(g=>g.in).length,3)
+ assert.equal((await send({action:'lock'},first.session)).status,200)
+ assert.equal((await door(first)).status,401)
+ assert.equal((await door(second)).status,200)
+ assert.equal((await send({action:'pin',pin:'2584'},first.device)).status,401)
+ const again=await send({action:'pin',pin:'1463'},first.device)
+ assert.equal(again.status,200)
+ assert.equal((await door({session:token(again,'studio')})).status,200)
+ advance(1801000)
+ assert.equal((await door(second)).status,401)
+})
+
+test('The dashboard scanner requires an active session, Studio header and same origin in production',async()=>{
+ const {env}=setup()
+ const origin='https://pilatessocialhtx.com'
+ const live={DB:env.DB,PSHTX_CONTEXT:'live',PSHTX_ORIGIN:origin,OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,CHECKIN_PIN:env.SANDBOX_CHECKIN_PIN}
+ const post=(path,data,h)=>handle(new Request(origin+'/api/'+path,{method:'POST',headers:{'content-type':'application/json',...h},body:JSON.stringify(data)}),{},live)
+ const headers={'X-Studio':'1',origin}
+ const login=await post('admin/session',{action:'password',password:live.OWNER_PASSWORD,pin:'7843'},headers)
+ const [device,cookie]=login.headers.getSetCookie().map(s=>s.split(';')[0])
+ const door=h=>post('admin/checkin',{},h)
+ assert.equal((await door(headers)).status,401)
+ assert.equal((await door({...headers,cookie:device})).status,401)
+ assert.equal((await door({...headers,cookie,origin:'https://other.invalid'})).status,403)
+ assert.equal((await door({cookie,origin})).status,403)
+ assert.equal((await door({...headers,cookie})).status,200)
+ assert.equal((await post('checkin',{studio:true},{...headers,cookie})).status,403)
+ assert.equal((await post('checkin',{pin:live.CHECKIN_PIN},{})).status,200)
+ assert.equal((await post('admin/checkin',{pin:live.CHECKIN_PIN},headers)).status,401)
+})
