@@ -323,7 +323,7 @@ test('Pilates & R&B one and two ticket checkout, signed settlement, email and QR
   assert.equal(paid.title,'Pilates & R&B')
   assert.match(payload.order.line_items[0].name,/^Pilates & R&B · 2027-01-22/)
   assert.equal(email.subject,'[Sandbox] Pilates & R&B · Your '+(qty===1?'Ticket & Waiver':'Tickets & Waivers'))
-  assert.match(email.html,/<h1[^>]*>Pilates &amp; R&amp;B<\/h1>/)
+  assert.match(email.html,/<h1[^>]*>Pilates<br>&amp; R&amp;B<\/h1>/)
   assert.doesNotMatch(email.subject+email.html+email.text,/Midnight Pilates|Candlelight/i)
   assert.match(email.text,/Liability Waiver/)
   assert.ok(email.html.indexOf('Liability Waiver')<email.html.indexOf('cid:qr0'))
