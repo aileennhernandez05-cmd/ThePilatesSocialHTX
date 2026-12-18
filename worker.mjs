@@ -1,3 +1,4 @@
+import {exercise,report,callback} from './simulation/test-drive.mjs'
 import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
@@ -127,6 +128,11 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   }
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
+  if(env.PSHTX_CONTEXT==='sandbox'&&req.method==='GET'&&p==='/tour/checkout-validation')return report(env)
+  if(env.PSHTX_CONTEXT==='sandbox'&&req.method==='POST'&&p==='/api/webhook'){
+   const simulated=await callback(req.clone(),env)
+   if(simulated)return simulated
+  }
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
   if(p==='/tour'||p.startsWith('/tour/'))return await tour(req,url,p,env)
   if(p==='/january.css'||p==='/january.js')return new Response(null,{status:404})
@@ -317,6 +323,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
 export default {
  fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
  async scheduled(event,env){
+  if(env.PSHTX_CONTEXT==='sandbox')await exercise(env).catch(()=>{})
   if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled')return
   const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
   if(cfg.ready&&!cfg.maintenance)await tickets(hostedStore(env.DB,cfg.store),cfg).expire()
