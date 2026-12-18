@@ -94,6 +94,13 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    requireOK(post&&req.headers.get('x-studio')==='1',403)
    const d=await body(req)
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
+   if(p==='/api/admin/adjust-seats'||p==='/api/admin/sync-payments'){
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
+    await limit(store,ip,'seat-actions',30,now)
+    if(p==='/api/admin/adjust-seats')return json(await core.adjust(d))
+    requireOK(cfg.ready&&!cfg.maintenance&&Object.keys(d).length===0,409)
+    return json(await core.sync())
+   }
    if(p==='/api/admin/customer-access'){
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
     requireOK(Object.keys(d).length===0,400)
@@ -268,8 +275,11 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
 export default {
  fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
  async scheduled(event,env){
-  if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled')return
+  if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled'&&env.SYNC_TICKET_PAYMENTS!=='enabled')return
   const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
-  if(cfg.ready&&!cfg.maintenance)await tickets(hostedStore(env.DB,cfg.store),cfg).expire()
+  if(!cfg.ready||cfg.maintenance)return
+  const core=tickets(hostedStore(env.DB,cfg.store),cfg)
+  if(env.SYNC_TICKET_PAYMENTS==='enabled')await core.sync()
+  if(env.EXPIRE_NEW_LINKS==='enabled')await core.expire()
  }
 }

@@ -16,13 +16,14 @@ const read=file=>readFileSync('public/'+file,'utf8')
 const sample=()=>{
  const event={title:'Pilates & R&B',date:'2027-01-22',state:'featured',venue:'Forme HTX',sessions:[{capacity:32,at:'19:00'}]}
  const seat={id:'PSHTX-C1-1001',name:'Jamie Lane',signed:true,version:0,time:'19:00',day:event.date,code:'PS2.R'+'a'.repeat(32)+'.'+'b'.repeat(40)}
- const order={name:'Taylor Rivera',title:event.title,ref:'R'+'a'.repeat(32),linked:true,status:'paid',total:4150,quantity:1,day:event.date,time:seat.time,waivers:[{...seat,signedAt:'2026-12-18'}]}
+ const order={name:'Taylor Rivera',title:event.title,ref:'R'+'a'.repeat(32),linked:true,canAdjust:true,refunded:0,remaining:1,version:0,status:'paid',total:4150,quantity:1,day:event.date,time:seat.time,waivers:[{...seat,signedAt:'2026-12-18'}]}
  window.accessChecks=0
  window.writes=0
  window.outside=true
  window.fetch=async(path,options={})=>{
   const d=JSON.parse(options.body||'{}')
   let value
+  if(path==='/api/admin/adjust-seats'){window.writes++;throw Error('Unexpected seat change')}
   if(path==='/api/admin/checkin'){
    if(!d.id)value={title:event.title,day:seat.day,guests:[seat]}
    else if(d.inspect)value={...seat,result:seat.in?'already':'ready',local:window.outside?'2026-12-18T11:00':'2027-01-22T18:43'}
@@ -79,6 +80,14 @@ const verify=async door=>{
    card.querySelector('.buyerContact summary').click()
    await wait()
    check(card.innerText.includes('713-555-0127'),'Contact')
+   const release=card.querySelector('.seatEdit')
+   check(release&&!release.open,'Release tools should stay collapsed')
+   release.querySelector('summary').click()
+   check(release.querySelector('button').disabled,'No selection yet')
+   release.querySelector('input').click()
+   window.confirm=()=>false
+   release.querySelector('button').click()
+   check(release.querySelector('button').textContent==='Release 1 seat'&&window.writes===0,'No seat change without confirmation')
    fit()
    by('query').value='Jamie'
    by('query').dispatchEvent(new Event('input'))

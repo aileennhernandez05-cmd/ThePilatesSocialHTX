@@ -111,7 +111,7 @@ function message(title,detail='',state='notice'){
 function error(e){message(e.message,'','attention')}
 function outcome(r,stale=false,refreshing=false){
  const guest=guests.find(g=>g.id===r.id)
- const label={date:'Check the event date and try again',confirm:'Refresh before confirming attendance',changed:'Attendance changed · Check the guest list',ready:'Valid · No entry recorded',refunded:'Refunded · No entry',review:'Payment under review · No entry',signed:'Signed · Confirm entry in the guest list',waiver:'Signature needed',verify:'Verify the Square receipt in the guest list',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'}[r.result]
+ const label={date:'Check the event date and try again',confirm:'Refresh before confirming attendance',changed:'Attendance changed · Check the guest list',ready:'Valid · No entry recorded',released:'Ticket released · No entry',refunded:'Refunded · No entry',review:'Payment under review · No entry',signed:'Signed · Confirm entry in the guest list',waiver:'Signature needed',verify:'Verify the Square receipt in the guest list',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'}[r.result]
  const title=label+(r.name?' · '+r.name:'')
  const count=guest&&guest.quantity>1&&!stale&&!refreshing?' · '+guest.checked+' of '+guest.quantity+' checked in':''
  const info=(guest?detailFor(guest)+count:r.id||'')+(r.result==='already'?' · Tap the guest to undo':'')

@@ -27,7 +27,18 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/customers/search')){
+   (controls.searches??=[]).push(data.query.filter)
+   if(controls.directoryDown)return Response.json({},{status:503})
+   return Response.json(controls.lookup?.(data.query.filter)??{})
+  }
+  if(url.endsWith('/customers')){
+   (controls.creates??=[]).push(data)
+   return Response.json({customer:{...data,id:'new-profile'}})
+  }
   if(url.endsWith('/orders')&&controls.squareCard){
+   controls.orderCalls=(controls.orderCalls||0)+1
+   if(controls.rejectOrder)return controls.rejectOrder()
    controls.created=data.order
    const item=data.order.line_items[0]
    return Response.json({order:{...data.order,id:'order-'+data.order.reference_id,total_money:{amount:item.base_price_money.amount*Number(item.quantity),currency:'USD'}}})
@@ -46,7 +57,7 @@ function setup(){
  }
  const request=(path,data,headers=h)=>handle(new Request(site+'/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),{ip:'x'},env,null,transport,()=>now)
  const get=async(path,data)=>{const r=await request(path,data);const j=await r.json();assert.ok(r.ok,path+' '+JSON.stringify(j));return j}
- const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'555-0100'})
+ const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'713-555-0100'})
  const book=async(cls,qty,override={})=>{
   const o={...await order(cls,qty),...override}
   const {url}=await reserve(await get('ticket-event'),o,(url,opts)=>request('checkout',JSON.parse(opts.body)))
@@ -86,7 +97,7 @@ test('public event never returns private location, sales close exactly on CT cut
  assert.equal((await request('checkout',o)).status,410)
 })
 test('last seat race, retries, expired holds, last-minute payments go to review',async()=>{
- const {open,request,get,order,links,advance,webhook}=setup()
+ const {open,request,get,order,links,advance,webhook,controls,service}=setup()
  await open()
  const orders=await Promise.all([order(),order()])
  const attempts=await Promise.all(orders.map(o=>request('checkout',o)))
@@ -95,8 +106,13 @@ test('last seat race, retries, expired holds, last-minute payments go to review'
  assert.equal(links.size,1)
  assert.equal((await get('sold'))[1],1)
  advance(1800001)
- assert.equal((await get('sold'))[1],0)
+ // Expiration on this host is insufficient while Square can still take money.
+ assert.equal((await get('sold'))[1],1)
  const ref=[...links.keys()][0]
+ assert.equal((await request('checkout',{...orders[0],key:crypto.randomUUID()})).status,409)
+ controls.order={id:'ord'+ref,reference_id:ref,location_id:'venue',state:'CANCELED'}
+ await service.expire()
+ assert.equal((await get('sold'))[1],0)
  await get('checkout',await order())
  assert.ok((await webhook({id:'p',order_id:'ord'+ref,status:'COMPLETED',location_id:'venue',amount_money:{amount:4150,currency:'USD'}})).ok)
  assert.equal((await get('admin/orders')).orders.find(x=>x.ref===ref).status,'review')
@@ -412,9 +428,11 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal(links.size,1)
 })
 
-async function embeddedFixture(){
+async function embeddedFixture(event={}){
  const f=setup()
+ Object.assign(f.event,event)
  f.env.SANDBOX_SQUARE_EMBEDDED='enabled'
+ f.env.SANDBOX_SQUARE_TICKET_PICKUP='enabled'
  f.env.SANDBOX_SQUARE_APPLICATION_ID='sandbox-fixture'
  await f.open()
  const sent=[]
@@ -427,6 +445,130 @@ async function embeddedFixture(){
  const submit=(receipt,origin=f.env.SANDBOX_URL,source='cnon:fixture')=>f.request('pay',{source,receipt},{Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin})
  return {...f,sent,submit}
 }
+test('The selected Houston class and buyer determine one pickup even for a group or gift',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(2,3),embedded:true,attending:false,phone:'+1 (713) 555-0100',pickup_at:'2001-01-01T00:00:00Z',recipient:{display_name:'Ignored'}}
+ const first=await f.get('checkout',input)
+ assert.deepEqual(f.controls.created.fulfillments,[{type:'PICKUP',state:'PROPOSED',pickup_details:{
+  schedule_type:'SCHEDULED',pickup_at:'2027-02-20T17:45:00.000Z',
+  recipient:{display_name:'Test Buyer',email_address:'test@example.com',phone_number:'+17135550100'}
+ }}])
+ assert.equal(f.controls.created.line_items[0].quantity,'3')
+ assert.deepEqual(await f.get('checkout',input),first)
+ assert.equal(f.controls.orderCalls,1)
+ assert.equal(f.mail.length,0)
+ assert.equal((await f.submit(first.receipt)).status,200)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.sent[0].amount_money.amount,12450)
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.mail.length,1)
+ assert.doesNotMatch(f.mail[0].subject,/pickup/i)
+})
+test('Pickup time follows Houston daylight saving and rolls over to the next UTC day',async()=>{
+ for(const [date,expected] of [['2027-06-01','2027-06-02T00:00:00.000Z'],['2027-12-01','2027-12-02T01:00:00.000Z']]){
+  const f=await embeddedFixture({date,sessions:[{at:'19:00',duration:45,capacity:1}]})
+  await f.get('checkout',{...await f.order(),embedded:true,phone:'713-555-0100'})
+  assert.equal(f.controls.created.fulfillments[0].pickup_details.pickup_at,expected)
+ }
+})
+test('Nonexistent or ambiguous local starts cannot reserve a seat or reach Square',async()=>{
+ for(const [date,at] of [['2027-03-14','02:30'],['2027-11-07','01:30']]){
+  const f=await embeddedFixture({date,sessions:[{at,duration:45,capacity:1}]})
+  assert.equal((await f.request('checkout',{...await f.order(),embedded:true})).status,409)
+  assert.equal(f.controls.orderCalls,undefined)
+  assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ }
+})
+test('Invalid pickup contacts release capacity, but uncertain Square errors retain the hold',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',{...input,phone:'-------'})).status,422)
+ assert.equal(f.controls.orderCalls,undefined)
+ for(const code of ['INVALID_EMAIL_ADDRESS','INVALID_PHONE_NUMBER']){
+  f.controls.rejectOrder=()=>Response.json({errors:[{code}]},{status:400})
+  assert.equal((await f.request('checkout',{...input,key:crypto.randomUUID()})).status,422)
+  assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ }
+ f.controls.rejectOrder=()=>Response.json({errors:[{code:'INVALID_PHONE_NUMBER'}]},{status:503})
+ assert.equal((await f.request('checkout',input)).status,502)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,0)
+ assert.equal(f.sent.length,0)
+})
+test('Hosted links keep their existing checkout without a pickup',async()=>{
+ const f=setup()
+ await f.open()
+ const {payload}=await f.book(1,1)
+ assert.equal(payload.order.fulfillments,undefined)
+})
+test('A group checkout links one buyer and submits their phone with the payment',async()=>{
+ const f=await embeddedFixture()
+ const guest={firstName:'Ana Isabel',lastName:'De Leon',name:'Ana Isabel De Leon',email:'test@example.com',phone:'(713) 555-0100'}
+ const input={...buildOrder(await f.get('ticket-event'),2,3,true,crypto.randomUUID(),guest),
+  embedded:true,customer_id:'tampered',squareCustomerId:'tampered',buyer_phone_number:'+18005550100'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.customer_id,'new-profile')
+ assert.deepEqual(f.controls.searches,[{email_address:{exact:guest.email}},{phone_number:{exact:'+17135550100'}}])
+ assert.equal(f.controls.creates.length,1)
+ const {idempotency_key,...fields}=f.controls.creates[0]
+ assert.match(idempotency_key,/^ps-[0-9a-f]{38}$/)
+ assert.deepEqual(fields,{given_name:'Ana Isabel',family_name:'De Leon',email_address:guest.email,phone_number:'+17135550100'})
+ assert.equal((await f.get('checkout',input)).receipt,receipt)
+ assert.equal((await f.submit(receipt)).status,200)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.sent[0].customer_id,'new-profile')
+ assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.controls.creates.length,1)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.mail.length,1)
+})
+const known={id:'known',given_name:'TEST',family_name:'Buyer',email_address:'Test@example.com',phone_number:'(713) 555-0100'}
+test('A matching profile is reused across an uncertain order response',async()=>{
+ const f=await embeddedFixture()
+ f.controls.lookup=()=>({customers:[known]})
+ f.controls.rejectOrder=()=>Response.json({},{status:503})
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',input)).status,502)
+ delete f.controls.rejectOrder
+ f.controls.directoryDown=true
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.searches.length,2)
+ assert.equal(f.controls.creates,undefined)
+ assert.equal(f.controls.created.customer_id,'known')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].customer_id,'known')
+})
+test('Conflicts or a directory outage never overwrite profiles or remove order and payment contact',async()=>{
+ for(const lookup of [
+  ()=>({customers:[{...known,given_name:'Different'}]}),
+  ()=>({customers:[{...known,phone_number:'7135550101'}]}),
+  ()=>({customers:[{...known,email_address:'other@example.com'}]}),
+  q=>({customers:[{...known,id:q.email_address?'one':'two'}]}),
+  ()=>({customers:[known],cursor:'more'}),null]){
+  const f=await embeddedFixture()
+  f.controls.lookup=lookup
+  f.controls.directoryDown=!lookup
+  const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+  assert.equal(f.controls.creates,undefined)
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+17135550100')
+  assert.equal((await f.submit(receipt)).status,200)
+  assert.equal(f.sent[0].customer_id,undefined)
+  assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+  assert.equal(f.sent.length,1)
+ }
+})
+test('Reject incomplete numbers before reserving seats and preserve country codes',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ for(const phone of ['555-0100','+1713555010','+0000000000','1+7135550100'])
+  assert.equal((await f.request('checkout',{...input,phone})).status,422)
+ assert.equal(f.controls.searches,undefined)
+ const {receipt}=await f.get('checkout',{...input,phone:'+44 20 7946 0123'})
+ assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+442079460123')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].buyer_phone_number,'+442079460123')
+})
 test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
  const f=await embeddedFixture()
  const e=await f.get('ticket-event')
@@ -897,4 +1039,259 @@ test('Only authenticated Studio can inspect Square access, with no customer data
  assert.match(response.headers.get('cache-control'),/no-store/)
  assert.deepEqual(await response.json(),{access:'both'})
  assert.equal(calls,1)
+})
+
+test('Customer linking works with pickup off, including a unique phone-only record without editing consent',async()=>{
+ const f=await embeddedFixture()
+ delete f.env.SANDBOX_SQUARE_TICKET_PICKUP
+ const person={...known,email_address:''}
+ f.controls.lookup=q=>q.phone_number?{customers:[person]}:{}
+ const input={...await f.order(),embedded:true,pickup:true,customer_id:'forged'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.fulfillments,undefined)
+ assert.equal(f.controls.created.customer_id,person.id)
+ assert.equal(f.controls.creates,undefined)
+ f.controls.squareCard=payload=>{
+  assert.equal(payload.customer_id,person.id)
+  assert.equal(payload.buyer_email_address,undefined)
+  return Response.json({payment:{...payload,id:'p',status:'COMPLETED',source_type:'CARD'}})
+ }
+ await f.submit(receipt)
+ assert.equal((await f.get('admin/orders')).orders[0].directory,'linked')
+ for(const lookup of [
+  q=>q.phone_number?{customers:[person,{...person,id:'other'}]}:{},
+  q=>q.phone_number?{customers:[{...person,family_name:'Other'}]}:{},
+  q=>q.phone_number?{customers:[person]}:{customers:[known]}
+ ]){
+  f.controls.lookup=lookup
+  await f.get('checkout',{...await f.order(2),embedded:true})
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.creates,undefined)
+ }
+})
+
+test('35 mats, 36 concurrent buyers, one shared capacity and no oversell on a stale checkout',async()=>{
+ const f=await embeddedFixture({sessions:[{at:'10:15',duration:45,capacity:35}]})
+ const store=hostedStore(f.env.DB,configuration(f.env,f.env.SANDBOX_URL).store)
+ let charges=0
+ const service=tickets(store,{...configuration(f.env,f.env.SANDBOX_URL),inbox:null},async(url,opts)=>{
+  const d=JSON.parse(opts.body)
+  if(url.endsWith('/customers/search'))return Response.json({customers:[known]})
+  if(url.endsWith('/orders'))return Response.json({order:{...d.order,id:'ord'+d.idempotency_key,total_money:{amount:4150,currency:'USD'}}})
+  assert.ok(url.endsWith('/payments'))
+  charges++
+  return Response.json({payment:{...d,id:'pay'+d.reference_id,status:'COMPLETED',source_type:'CARD'}})
+ },()=>Date.parse('2027-02-03T16:00:00Z'))
+ const template={...await f.order(),embedded:true}
+ const buy=()=>service.createCheckout({...template,key:crypto.randomUUID()})
+ const pay=receipt=>service.pay({receipt,source:'cnon:fixture'})
+ const room=async()=>35-(await f.get('admin')).stats.classes[0].occupied
+ assert.equal(await room(),35)
+ const first=await buy()
+ assert.equal(await room(),34)
+ await pay(first.receipt)
+ assert.equal(await room(),34)
+ const attempts=await Promise.allSettled(Array.from({length:35},buy))
+ assert.deepEqual(attempts.filter(a=>a.status==='rejected').map(a=>a.reason.status),[409])
+ assert.equal(await room(),0)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,0)
+ await assert.rejects(buy(),{status:409})
+ const receipts=attempts.filter(a=>a.status==='fulfilled').map(a=>a.value.receipt)
+ await Promise.all(receipts.concat(receipts.at(-1)).map(pay))
+ assert.equal(charges,35)
+ const admin=await f.get('admin')
+ assert.equal(admin.stats.sold,35)
+ assert.equal(new Set((await service.checkin({})).guests.map(g=>g.id)).size,35)
+ assert.equal((await f.request('admin/event',{revision:admin.revision,event:{...f.event,sessions:[{...f.event.sessions[0],capacity:34}]}})).status,409)
+})
+
+test('A charge in flight holds the last mat beyond expiry, then reconciles without charging twice',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ const {receipt}=await f.get('checkout',input)
+ let calls=0
+ f.controls.squareCard=d=>{
+  calls++
+  f.controls.payment={id:'paid',...d,status:'COMPLETED',source_type:'CARD'}
+  throw Error('Lost response')
+ }
+ assert.equal((await f.submit(receipt)).status,503)
+ f.advance(1800001)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,0)
+ assert.equal((await f.get('admin/orders')).orders[0].status,'processing')
+ assert.equal((await f.request('checkout',{...input,key:crypto.randomUUID()})).status,409)
+ assert.equal((await f.get('admin/sync-payments',{})).unverified,1)
+ assert.equal((await f.get('sold'))[1],1)
+ f.advance(60000)
+ f.controls.order={id:f.controls.payment.order_id,reference_id:receipt.split('.')[0],location_id:'venue',tenders:[{payment_id:'paid'}]}
+ assert.deepEqual(await f.get('admin/sync-payments',{}),{checked:1,unverified:0})
+ assert.equal((await f.get('admin')).stats.sold,1)
+ assert.equal((await f.get('status?ref='+receipt)).status,'paid')
+ await f.submit(receipt)
+ assert.equal(calls,1)
+ assert.equal(f.mail.length,1)
+ // A refund missed by the webhook is recovered by the next pass.
+ f.controls.payment.refunded_money=f.controls.payment.amount_money
+ f.advance(60000)
+ assert.equal((await f.get('admin/sync-payments',{})).checked,1)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ assert.equal(f.mail.length,1)
+})
+
+test('Only matching terminal failure unlocks a pending card, abandoned unpaid holds age out',async()=>{
+ for(const state of ['CANCELED','FAILED']){
+  const f=await embeddedFixture()
+  const input={...await f.order(),embedded:true}
+  await f.get('checkout',input)
+  f.advance(1800001)
+  assert.equal((await f.get('sold'))[1],0)
+  const {receipt}=await f.get('checkout',{...input,key:crypto.randomUUID()})
+  let pending
+  f.controls.squareCard=d=>Response.json({payment:pending={...d,status:'PENDING',id:'waiting'}})
+  await f.submit(receipt)
+  await f.webhook({...pending,status:state,id:'another'})
+  await f.webhook({...pending,status:state,location_id:'another'})
+  assert.equal((await f.get('sold'))[1],1)
+  await f.webhook({...pending,status:state})
+  assert.equal((await f.get('sold'))[1],0)
+  assert.equal((await f.get('status?ref='+receipt)).status,'expired')
+  assert.equal(f.mail.length,0)
+ }
+})
+
+test('Host opt-out revokes exactly one guest, never frees twice, preserves QR indices and Square totals',async()=>{
+ const f=setup()
+ await f.open()
+ const {ref,payment,status}=await f.book(2,4)
+ await f.webhook(payment)
+ const original=await status(),[first,second]=original.ids
+ const roster=async()=>(await f.get('admin/checkin',{})).guests
+ const old=(await roster())[0]
+ const endpoint='admin/adjust-seats'
+ const payload={ref,ids:[first],confirm:'release seats',refunded:0,version:0}
+ assert.equal((await f.request(endpoint,payload,{})).status,401)
+ assert.equal((await f.request(endpoint,payload,{'X-Studio':'1',Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin:'https://other.invalid'})).status,403)
+ for(const ids of [[],[first,first],['another']])assert.equal((await f.request(endpoint,{...payload,ids})).status,400+(ids[0]==='another'?9:0))
+ const race=await Promise.all([f.request(endpoint,payload),f.request(endpoint,payload)])
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,409])
+ assert.equal((await f.get('sold'))[2],3)
+ assert.equal((await f.get('admin')).stats.gross,16600)
+ assert.equal((await f.get('admin/checkin',{id:old.code,inspect:true})).result,'released')
+ assert.equal((await f.request('attendee',{action:'open',token:original.seats[0].url.split('#')[1]})).status,404)
+ const updated=await status()
+ assert.deepEqual(updated.qrs,original.qrs.slice(1))
+ assert.deepEqual(updated.seats,original.seats.slice(1))
+ assert.equal(updated.ids[0],second)
+ assert.equal((await roster()).length,3)
+ await f.get('admin/tickets-email',{ref})
+ assert.ok(!f.mail.at(-1).text.includes(first))
+ assert.ok(f.mail.at(-1).text.includes(second))
+ await f.webhook(payment)
+ assert.equal((await f.get('sold'))[2],3)
+ const replacement=await f.book(2,1)
+ await f.webhook(replacement.payment)
+ assert.equal((await f.get('sold'))[2],4)
+ f.controls.payment={...payment,refunded_money:payment.amount_money}
+ await f.webhook(f.controls.payment,true)
+ await f.webhook(f.controls.payment,true)
+ await f.webhook(payment)
+ assert.equal((await f.get('sold'))[2],1)
+ assert.equal((await replacement.status()).status,'paid')
+})
+
+test('A partial credit holds the group until Studio identifies tickets, stale callbacks cannot repeat releases',async()=>{
+ const f=setup()
+ await f.open()
+ const {ref,payment,status}=await f.book(2,3)
+ await f.webhook(payment)
+ const {ids}=await status()
+ const partial={...payment,refunded_money:{currency:'USD',amount:4150}}
+ f.controls.payment=partial
+ await f.webhook(partial,true)
+ const base={ref,ids:[ids[1]],confirm:'resolve refund',version:0,refunded:4150}
+ assert.equal((await f.get('sold'))[2],3)
+ assert.equal((await status()).status,'review')
+ assert.equal((await f.request('admin/adjust-seats',{...base,refunded:100})).status,409)
+ assert.deepEqual(await f.get('admin/adjust-seats',base),{released:1,active:2})
+ await f.webhook(payment)
+ await f.webhook(partial,true)
+ assert.deepEqual((await status()).ids,[ids[0],ids[2]])
+ assert.equal((await f.get('sold'))[2],2)
+ f.controls.payment={...payment,refunded_money:{currency:'USD',amount:4250}}
+ await f.webhook(f.controls.payment,true)
+ assert.equal((await status()).status,'review')
+ await f.get('admin/adjust-seats',{...base,version:1,refunded:4250,ids:[],keepAll:true})
+ assert.equal((await status()).status,'paid')
+ assert.equal((await f.get('sold'))[2],2)
+})
+
+test('Checked-in mats cannot be released or resold on a post-entry refund',async()=>{
+ const f=setup()
+ await f.open()
+ const {ref,payment,status}=await f.book(1,1)
+ await f.webhook(payment)
+ const [guest]=(await f.get('admin/checkin',{})).guests
+ await f.get('admin/checkin',{id:guest.code,confirm:'present',version:0,overrideDay:'2027-02-03'})
+ const d={ref,ids:[guest.id],confirm:'release seats',refunded:0,version:0}
+ assert.equal((await f.request('admin/adjust-seats',d)).status,409)
+ f.controls.payment={...payment,refunded_money:payment.amount_money}
+ await f.webhook(f.controls.payment,true)
+ assert.equal((await status()).status,'refunded')
+ assert.equal((await f.get('sold'))[1],1)
+ assert.equal((await f.get('admin')).stats.checked,1)
+})
+
+test('A cancellation followed by a new buyer and a late refund cannot reopen or revive the first ticket',async()=>{
+ const f=setup()
+ await f.open()
+ const first=await f.book(1)
+ await f.webhook(first.payment)
+ const [id]=(await first.status()).ids
+ await f.get('admin/adjust-seats',{ref:first.ref,ids:[id],refunded:0,version:0,confirm:'release seats'})
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ assert.equal((await first.status()).status,'released')
+ assert.equal((await f.request('admin/tickets-email',{ref:first.ref})).status,409)
+ const next=await f.book(1)
+ await f.webhook(next.payment)
+ await f.webhook(first.payment)
+ f.controls.payment={...first.payment,refunded_money:first.payment.amount_money}
+ await f.webhook(f.controls.payment,true)
+ assert.equal((await f.get('admin')).stats.sold,1)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,0)
+ assert.equal((await f.get('admin/checkin',{})).guests[0].id,(await next.status()).ids[0])
+ assert.equal(f.mail.length,2)
+})
+
+test('Paid checkout, old payment event and repeated partial refund cannot recreate inactive codes',async()=>{
+ const f=setup()
+ await f.open()
+ const {ref,payment,status}=await f.book(2,2)
+ const partial={...payment,refunded_money:{amount:4150,currency:'USD'}}
+ f.controls.payment=partial
+ await f.webhook(partial,true)
+ const order=(await f.get('admin/orders')).orders[0]
+ assert.equal(order.refundReview,true)
+ assert.equal(f.mail.length,0)
+ await f.get('admin/adjust-seats',{ref,ids:[order.waivers[1].id],version:0,refunded:4150,confirm:'resolve refund'})
+ await f.webhook(payment)
+ await f.webhook(partial)
+ assert.deepEqual((await status()).ids,[order.waivers[0].id])
+ assert.equal((await f.get('sold'))[2],1)
+})
+
+test('Unconfirmed or incorrect refunds never prematurely reopen inventory',async()=>{
+ const f=setup()
+ await f.open()
+ const {payment,status}=await f.book(1)
+ await f.webhook(payment)
+ const full={...payment,refunded_money:payment.amount_money}
+ f.controls.payment=payment
+ assert.equal((await f.webhook(full,true)).status,503)
+ assert.equal((await f.get('sold'))[1],1)
+ assert.equal((await status()).status,'review')
+ await f.webhook({...payment,refunded_money:{amount:4150,currency:'CAD'}})
+ assert.equal((await f.get('sold'))[1],1)
+ f.controls.payment=full
+ await f.webhook(full,true)
+ assert.equal((await f.get('sold'))[1],0)
 })
