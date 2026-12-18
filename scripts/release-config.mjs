@@ -28,5 +28,11 @@ if(production){
  cfg.vars.SANDBOX_URL=url
 }
 assert.deepEqual(cfg.triggers.crons,production?[]:['*/5 * * * *'])
+// An explicit build-time opt-in adds the reconciliation timer to this target.
+// Preserve the checked-in release defaults when no opt-in is present.
+if(process.env.SYNC_TICKET_PAYMENTS==='enabled'){
+ cfg.vars.SYNC_TICKET_PAYMENTS='enabled'
+ cfg.triggers.crons=['*/5 * * * *']
+}
 db.database_id=id
 writeFileSync(output,JSON.stringify(cfg,null,2)+'\n',{mode:0o600,flag:'wx'})

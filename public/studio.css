@@ -225,3 +225,9 @@ dialog :is(button,a,summary),main :is(button,a,summary,input,select){scroll-marg
  .order .price small{max-width:78px}
  #setupState{display:none}
 }
+
+.orderBody .seatEdit{order:3;padding:0;border-top:1px solid var(--line)}
+.seatEdit summary{font-size:14px;min-height:44px;padding:14px 0;cursor:pointer}
+.seatEdit label{display:flex;align-items:center;gap:12px;min-height:46px;font-size:14px;overflow-wrap:anywhere;cursor:pointer}
+.seatEdit input[type=checkbox]{width:20px;height:20px;flex:none;margin:0;accent-color:var(--red)}
+.seatEdit button{min-height:44px;margin:8px 0}

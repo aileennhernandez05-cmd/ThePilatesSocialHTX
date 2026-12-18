@@ -1,6 +1,6 @@
 import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=paychoice1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
-import {buildOrder,reserve} from './ticketing.js?v=seats1'
+import {buildOrder,reserve} from './ticketing.js?v=buyer1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -144,6 +144,27 @@ async function load(keepReceipt=false){
   update()
   if(!qty)error('This class is full. Check again for released tickets.',load)
  }catch{if(current===serial){page('load');$('load').hidden=true;error('We couldn’t load class availability.',load)}}
+}
+// Watch only the selection screen. Never change class, total or consent
+// during card entry. The server rechecks the hold even for stale browsers.
+let checking=false
+async function refreshAvailability(){
+ if(preview||document.hidden||checking||busy||$('choose').hidden||!event?.sessions)return
+ checking=true
+ const before=event,token=serial
+ try{
+  const next=await get('/api/ticket-event')
+  if(token!==serial||before!==event||busy||$('choose').hidden)return
+  if(next.id!==event.id||next.revision!==event.revision||next.window!==event.window||next.mode!==event.mode||
+   next.sessions?.some((s,i)=>s.maxOrder!==event.sessions[i]?.maxOrder)){
+   previous=selected()
+   await load()
+  }
+ }catch{}finally{checking=false}
+}
+if(!preview){
+ setInterval(refreshAvailability,20000)
+ document.addEventListener('visibilitychange',refreshAvailability)
 }
 $('continue').onclick=async()=>{
  if(!qty||busy)return
@@ -298,6 +319,16 @@ form.onsubmit=async e=>{
  if(!paying){
   updateSigner()
   if(!form.reportValidity())return
+  if(event.square){
+   const phone=form.elements.phone
+   const digits=phone.value.replace(/[(). -]/g,'')
+   if(!/^(?:1?\d{10}|\+1\d{10}|\+[2-9]\d{8,14})$/.test(digits)){
+    phone.setCustomValidity('Enter a phone number with an area code, or + and the country code.')
+    phone.reportValidity()
+    phone.setCustomValidity('')
+    return
+   }
+  }
   showStep(true)
   if(event.square&&!preview&&!$('wallets').firstChild)prepareCard()
   return
@@ -367,7 +398,8 @@ form.onsubmit=async e=>{
    key=crypto.randomUUID()
    showStep(false)
    error(err.message)
-   form.elements.email.focus()
+   const field=/phone/i.test(err.message)?form.elements.phone:form.elements.email
+   field.focus()
   }else if(err.status===409){disposeWallets?.();disposeWallets=null;$('wallets').replaceChildren();await load();error(err.message)}
   else error(err.message||'Please try again.')
  }finally{
@@ -396,7 +428,7 @@ async function status(){
    receiptTimer=setTimeout(status,2000);return
   }
   const check=answer.status==='pending',paid=answer.status==='paid'
-  const text={paid:live?'You’re on the list':'Test payment confirmed',pending:'Still confirming',refunded:'Payment refunded',review:'Payment needs review'}
+  const text={paid:live?'You’re on the list':'Test payment confirmed',pending:'Still confirming',released:'Tickets released',expired:'Payment unsuccessful',refunded:'Payment refunded',review:'Payment needs review'}
   if(!text[answer.status])throw Error()
   $('receiptMode').textContent=live?'The Pilates Social HTX':'Square Sandbox'
   const help=live?(answer.emailed?'Your confirmation is on its way.':'For help, contact thepilatessocialhtx@gmail.com.'):'Test only. No event entry.'

@@ -188,7 +188,7 @@ function overview(){
  featured.sessions.forEach((x,i)=>{
   const r=s.classes[i],box=node('div','','slot'),row=node('div','','row')
   const [h,m]=x.at.split(':')
-  row.append(node('strong',featured.date?((+h%12||12)+':'+m+(h>=12?' PM':' AM')):'Class '+(i+1)),node('small',[r.paid+' paid',r.occupied>r.paid?(r.occupied-r.paid)+' reserved':'',x.capacity===null?'Capacity TBD':x.capacity+' seats'].filter(Boolean).join(' · ')))
+  row.append(node('strong',featured.date?((+h%12||12)+':'+m+(h>=12?' PM':' AM')):'Class '+(i+1)),node('small',[r.paid+' paid',r.occupied>r.paid?(r.occupied-r.paid)+' reserved':'',x.capacity===null?'Capacity TBD':Math.max(0,x.capacity-r.occupied)+' of '+x.capacity+' open'].filter(Boolean).join(' · ')))
   const bar=node('progress','')
   bar.max=x.capacity||1;bar.value=r.occupied;bar.setAttribute('aria-label','Reserved seats for class '+(i+1))
   box.append(row,bar);$('classes').append(box)
@@ -295,30 +295,77 @@ function classLabel(o){
  return new Date(o.day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+' · '+(+hour%12||12)+':'+minute+(+hour<12?' AM':' PM')
 }
 let cachedOrders=[],orderVersion=0
+function seatChanges(o,pane){
+ for(const entry of o.changes||[]){
+  const detail=entry.ids.length?'Released '+entry.ids.join(', '):'All remaining seats kept'
+  pane.append(node('small',detail+' · '+entry.action+' · '+ct(entry.at)))
+ }
+ if(!o.canAdjust||data?.demo||data?.mode==='prelaunch'||!o.refundReview&&!o.waivers?.some(w=>!w.entered&&!w.released))return
+ const review=o.refundReview,edit=node('details','','seatEdit')
+ edit.append(node('summary',review?'Review partial refund':'Release a ticket'))
+ edit.append(node('small',review?
+  'Square refunded '+cash(o.refunded)+' in total. Select only tickets being returned. The others stay valid.':
+  'For a confirmed cancellation. Releasing a ticket disables its code and frees the spot. No money moves in Square.'))
+ const choices=[]
+ for(const w of o.waivers||[]){
+  if(w.released||w.entered)continue
+  const label=node('label',''),input=node('input','')
+  input.type='checkbox';input.value=w.id
+  choices.push(input)
+  label.append(input,node('span',(w.name?w.name+' · ':'')+w.id))
+  edit.append(label)
+ }
+ const submit=button('Release selected',async()=>{
+  const ids=choices.filter(i=>i.checked).map(i=>i.value)
+  if(!ids.length&&!review)return
+  const msg=ids.length?'Release '+ids.join(', ')+'? The codes will stop working. Seats can be resold while sales are open.':'Confirm this refund leaves all remaining tickets valid?'
+  if(!confirm(msg+' No refund or email will be sent.'))return
+  submit.disabled=true
+  try{
+   await api('/adjust-seats',{ref:o.ref,version:o.version,refunded:o.refunded,ids,keepAll:!ids.length,
+    confirm:review?'resolve refund':'release seats'})
+   await Promise.all([load(),loadOrders()])
+  }catch(err){window.alert(err.message);submit.disabled=false}
+ },'quiet')
+ function choice(){
+  const n=choices.filter(i=>i.checked).length
+  submit.disabled=!n&&!review
+  submit.textContent=n?'Release '+n+(n===1?' seat':' seats'):review?'Keep remaining seats':'Release selected'
+ }
+ for(const input of choices)input.onchange=choice
+ choice()
+ edit.append(submit)
+ pane.append(edit)
+}
 function renderOrders(){
  hideContact()
  const list=$('orders'),q=$('query').value.trim().toLowerCase()
  list.replaceChildren()
  for(const o of cachedOrders){
-  const kind=$('kind').value, seats=o.waivers||[], arrived=seats.filter(w=>w.entered).length
+  const kind=$('kind').value,seats=(o.waivers||[]).filter(w=>!w.released),arrived=seats.filter(w=>w.entered).length
+  const active=o.remaining??o.quantity
   if(kind==='bookings'){
-   if(o.status!=='paid'&&o.status!=='review')continue
+   if(!['paid','review','processing'].includes(o.status))continue
   }else if(kind==='arrived'||kind==='waiting'){
    if(o.status!=='paid'||(kind==='arrived'?!arrived:arrived===seats.length))continue
-  }else if(kind&&o.status!==kind)continue
-  if(![o.title,o.ref.slice(-6),o.name,o.receipt,...seats.flatMap(w=>[w.name,w.id])].join(' ').toLowerCase().includes(q.replace(/^#/,'')))continue
+  }else if(kind&&o.status!==kind&&!(kind==='review'&&o.status==='processing'&&o.expires<=Date.now()))continue
+  if(![o.title,o.ref.slice(-6),o.name,o.receipt,...(o.waivers||[]).flatMap(w=>[w.name,w.id])].join(' ').toLowerCase().includes(q.replace(/^#/,'')))continue
   const card=node('details','','order')
   const summary=node('summary',''),identity=node('div',''),price=node('div','','price')
-  const suffix=o.quantity===1?' seat':' seats'
+  const suffix=active===1?' seat':' seats'
   const signed=seats.filter(s=>s.signedAt).length
-  const state=o.status!=='paid'?o.status:arrived===o.quantity?'Checked in':arrived?arrived+' of '+o.quantity+' in':signed<o.quantity?'Waiver due':'Paid'
+  const state=o.status!=='paid'?o.status:arrived===active?'Checked in':arrived?arrived+' of '+active+' in':signed<active?'Waiver due':'Paid'
   const ref=o.receipt?'#'+o.receipt:'#'+o.ref.slice(-6).toUpperCase()
-  identity.append(node('strong',o.name||o.title),node('small',(o.name?o.title:ref)+' · '+o.quantity+suffix))
+  identity.append(node('strong',o.name||o.title),node('small',(o.name?o.title:ref)+' · '+(o.status==='refunded'?o.quantity+' refunded':active+suffix)))
   price.append(node('strong',cash(o.total)),node('small',state,arrived&&o.status==='paid'?'done':''))
   summary.append(identity,price)
   const pane=node('div','','orderBody')
   const description=[ref,classLabel(o),o.status==='held'?'Held until '+ct(o.expires):o.status==='paid'?'Paid':''].filter(Boolean).join(' · ')
   pane.append(node('small',description))
+  if(o.refunded)pane.append(node('small',cash(o.refunded)+' refunded · '+cash(o.total-o.refunded)+' remaining'))
+  if(o.status==='processing')pane.append(node('small','Seat held until Square confirms the payment outcome.'))
+  if(o.refundReview)pane.append(node('small','Check-in paused until the returned tickets are identified.'))
+  seatChanges(o,pane)
   card.append(summary,pane)
   card.ontoggle=()=>{
    if(card.open){
@@ -342,7 +389,7 @@ function renderOrders(){
     const when=accepted?new Date(accepted).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':''
     info.append(node('small',accepted?['Email accepted',when].filter(Boolean).join(' · '):'Email acceptance unconfirmed'))
     const resend=button('Resend Email',async()=>{
-     if(!confirm('Send all tickets and the agreement to the original booking email?'))return
+     if(!confirm('Send active tickets and the agreement to the original booking email?'))return
      resend.disabled=true
      try{
       const {delivery}=await api('/tickets-email',{ref:o.ref})
@@ -361,16 +408,16 @@ function renderOrders(){
   }
   if(o.waivers?.length){
    const panel=node('div','','waiverRows seats')
-   const count=o.waivers.filter(w=>w.signedAt).length
-   panel.append(node('small',count+' of '+o.waivers.length+' signed · '+arrived+' checked in'))
+   const count=seats.filter(w=>w.signedAt).length
+   panel.append(node('small',count+' of '+seats.length+' signed · '+arrived+' checked in'))
    for(const w of o.waivers){
     const row=node('div','','row'),info=node('div','')
     const when=w.signedAt?new Date(w.signedAt).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':w.entered?'Already admitted':'Awaiting signature'
     info.append(node('strong',w.name||w.id),node('small',(w.name?w.id+' · ':'')+when))
-    const detail=w.entered?'Checked in'+(w.enteredAt?' · '+ct(w.enteredAt):'')+(w.via==='scan'?' · QR':w.via==='list'?' · Guest list':''):w.correctedAt?'Entry undone · '+ct(w.correctedAt):o.status==='paid'?'Not checked in':''
+    const detail=w.released?'Released':w.entered?'Checked in'+(w.enteredAt?' · '+ct(w.enteredAt):'')+(w.via==='scan'?' · QR':w.via==='list'?' · Guest list':''):w.correctedAt?'Entry undone · '+ct(w.correctedAt):o.status==='paid'?'Not checked in':''
     if(detail)info.append(node('small',detail,w.entered?'done':''))
     row.append(info)
-    if(w.signedAt||o.status==='paid'&&!w.entered){
+    if(w.signedAt||o.status==='paid'&&!w.entered&&!w.released){
      const buttonText=w.signedAt?'Download':'Copy link'
      const control=button(buttonText,async()=>{
       control.disabled=true
@@ -675,6 +722,27 @@ async function endSession(action){
 }
 $('lockStudio').onclick=()=>endSession('lock')
 $('forgetStudio').onclick=()=>endSession('forget')
+// Refresh counts quietly. Leave open guest records, edits and search intact.
+// The server limits reconciliation across devices to one batch per minute.
+let polling=false,nextSweep=0
+async function refreshSeats(){
+ if(polling||document.hidden||!data||data.demo||data.mode==='prelaunch'||document.querySelector('dialog[open]'))return
+ if($('home').hidden&&$('sales').hidden)return
+ polling=true
+ let notice=''
+ try{
+  if(data.ready&&Date.now()>=nextSweep){
+   nextSweep=Date.now()+60000
+   try{
+    const result=await api('/sync-payments',{})
+    if(result.unverified)notice='Some payments still need a Square check.'
+   }catch{notice='Square refresh pending. Showing saved records.'}
+  }
+  if(!$('home').hidden&&!document.querySelector('dialog[open]'))await load(notice)
+  if(!$('sales').hidden&&!$('orders').querySelector('details[open]')&&!$('query').value)await loadOrders()
+ }finally{polling=false}
+}
+setInterval(refreshSeats,20000)
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&!$('sales').hidden)loadOrders()
