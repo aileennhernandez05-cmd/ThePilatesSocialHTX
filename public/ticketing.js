@@ -3,7 +3,7 @@ export function buildOrder(event,cls,qty,consent,key,guest){
  if(!event||!Number.isInteger(cls)||!event.sessions[cls-1]||!Number.isInteger(qty)||qty<1||qty>event.limit||qty>event.sessions[cls-1].maxOrder||!consent||!event.waiverVersion)throw Error('Review your class, quantity and waiver.')
  const payload={type:'ticket',cls,qty,eventId:event.id,revision:event.revision,key,waiverVersion:event.waiverVersion,consent:true,total:(event.price+event.fee)*qty}
  if(!['sandbox','live'].includes(event.mode)||!event.date||!event.opens||!event.closes||!event.sessions.every(s=>Number.isInteger(s.maxOrder)&&s.maxOrder>=0&&s.maxOrder<=event.limit))throw Error('Ticket sales are closed.')
- return {...payload,signatureName:guest.name.trim(),name:guest.name.trim(),email:guest.email.trim(),phone:guest.phone.trim()}
+ return {...payload,...(event.square&&guest.firstName&&guest.lastName&&{firstName:guest.firstName.trim(),lastName:guest.lastName.trim()}),signatureName:guest.name.trim(),name:guest.name.trim(),email:guest.email.trim(),phone:guest.phone.trim()}
 }
 async function request(path,payload,send=fetch){
  const r=await send(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)}:{cache:'no-store',signal:AbortSignal.timeout(10000)})

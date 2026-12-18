@@ -27,6 +27,15 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/customers/search')){
+   (controls.searches??=[]).push(data.query.filter)
+   if(controls.directoryDown)return Response.json({},{status:503})
+   return Response.json(controls.lookup?.(data.query.filter)??{})
+  }
+  if(url.endsWith('/customers')){
+   (controls.creates??=[]).push(data)
+   return Response.json({customer:{...data,id:'new-profile'}})
+  }
   if(url.endsWith('/orders')&&controls.squareCard){
    controls.orderCalls=(controls.orderCalls||0)+1
    if(controls.rejectOrder)return controls.rejectOrder()
@@ -48,7 +57,7 @@ function setup(){
  }
  const request=(path,data,headers=h)=>handle(new Request(site+'/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),{ip:'x'},env,null,transport,()=>now)
  const get=async(path,data)=>{const r=await request(path,data);const j=await r.json();assert.ok(r.ok,path+' '+JSON.stringify(j));return j}
- const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'555-0100'})
+ const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'713-555-0100'})
  const book=async(cls,qty)=>{
   const o=await order(cls,qty)
   const {url}=await reserve(await get('ticket-event'),o,(url,opts)=>request('checkout',JSON.parse(opts.body)))
@@ -461,6 +470,75 @@ test('Hosted links keep their existing checkout without a pickup',async()=>{
  await f.open()
  const {payload}=await f.book(1,1)
  assert.equal(payload.order.fulfillments,undefined)
+})
+test('A group checkout links one buyer and submits their phone with the payment',async()=>{
+ const f=await embeddedFixture()
+ const guest={firstName:'Ana Isabel',lastName:'De Leon',name:'Ana Isabel De Leon',email:'test@example.com',phone:'(713) 555-0100'}
+ const input={...buildOrder(await f.get('ticket-event'),2,3,true,crypto.randomUUID(),guest),
+  embedded:true,customer_id:'tampered',squareCustomerId:'tampered',buyer_phone_number:'+18005550100'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.customer_id,'new-profile')
+ assert.deepEqual(f.controls.searches,[{email_address:{exact:guest.email}},{phone_number:{exact:'+17135550100'}}])
+ assert.equal(f.controls.creates.length,1)
+ const {idempotency_key,...fields}=f.controls.creates[0]
+ assert.match(idempotency_key,/^ps-[0-9a-f]{38}$/)
+ assert.deepEqual(fields,{given_name:'Ana Isabel',family_name:'De Leon',email_address:guest.email,phone_number:'+17135550100'})
+ assert.equal((await f.get('checkout',input)).receipt,receipt)
+ assert.equal((await f.submit(receipt)).status,200)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.sent[0].customer_id,'new-profile')
+ assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.controls.creates.length,1)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.mail.length,1)
+})
+const known={id:'known',given_name:'TEST',family_name:'Buyer',email_address:'Test@example.com',phone_number:'(713) 555-0100'}
+test('A matching profile is reused across an uncertain order response',async()=>{
+ const f=await embeddedFixture()
+ f.controls.lookup=()=>({customers:[known]})
+ f.controls.rejectOrder=()=>Response.json({},{status:503})
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',input)).status,502)
+ delete f.controls.rejectOrder
+ f.controls.directoryDown=true
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.searches.length,2)
+ assert.equal(f.controls.creates,undefined)
+ assert.equal(f.controls.created.customer_id,'known')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].customer_id,'known')
+})
+test('Conflicts or a directory outage never overwrite profiles or remove order and payment contact',async()=>{
+ for(const lookup of [
+  ()=>({customers:[{...known,given_name:'Different'}]}),
+  ()=>({customers:[{...known,phone_number:'7135550101'}]}),
+  ()=>({customers:[{...known,email_address:'other@example.com'}]}),
+  q=>({customers:[{...known,id:q.email_address?'one':'two'}]}),
+  ()=>({customers:[known],cursor:'more'}),null]){
+  const f=await embeddedFixture()
+  f.controls.lookup=lookup
+  f.controls.directoryDown=!lookup
+  const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+  assert.equal(f.controls.creates,undefined)
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+17135550100')
+  assert.equal((await f.submit(receipt)).status,200)
+  assert.equal(f.sent[0].customer_id,undefined)
+  assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+  assert.equal(f.sent.length,1)
+ }
+})
+test('Reject incomplete numbers before reserving seats and preserve country codes',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ for(const phone of ['555-0100','+1713555010','+0000000000','1+7135550100'])
+  assert.equal((await f.request('checkout',{...input,phone})).status,422)
+ assert.equal(f.controls.searches,undefined)
+ const {receipt}=await f.get('checkout',{...input,phone:'+44 20 7946 0123'})
+ assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+442079460123')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].buyer_phone_number,'+442079460123')
 })
 test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
  const f=await embeddedFixture()
