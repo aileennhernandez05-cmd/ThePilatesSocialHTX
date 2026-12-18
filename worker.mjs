@@ -55,21 +55,35 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   if(get&&cfg.live&&url.origin===cfg.site&&p==='/.well-known/pshtx-release-check'&&!url.search&&now<Date.parse('2026-12-19T00:00:00Z')){
    permissionReceipt??=(async()=>{
     const key=await crypto.subtle.importKey('spki',Buffer.from('MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzQ8XG7zWnmJn5sH5lcTG9KIsndUlj6qI3xNsf2mDOki1atUekiPNb6v7olBbfTR8TIZeI2jHWwwsVV5VlNm+Hw73J4grimbT5O1/GhCECyxby5wQONLThAh6QCT6kX5mNLrJ7JwhaYcZApv7adjmv3i7Lw/xCB02MHk4VfJNQzCsG/zGXboXdN/omHXFERcPS6m3CBvTYH2iUkFvNgSzgnh/aqxup7ONffaDFbNRbYdL4MPzQ+vk3hYApht+A/1b8z2UKsJqkaIs/W4TCIEDK6FxZbxrObFyQZR+FFOP9kUiEC48M3qGj3Znl/3TvpRUBoiGKJq8aDpgYkmu9V+fBQIDAQAB','base64'),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt'])
-    const flags={ok:false,app:false,read:false,write:false,all:false,valid:false}
-    const access=await customerAccess(cfg,async(target,opts)=>{
-     const response=await transport(target,opts)
-     if(response.ok){
-      const payload=await response.clone().json()
-      flags.ok=!payload.errors?.length
-      flags.app=!!cfg.appId&&cfg.appId===payload.client_id
-      flags.read=Array.isArray(payload.scopes)&&payload.scopes.includes('CUSTOMERS_READ')
-      flags.write=Array.isArray(payload.scopes)&&payload.scopes.includes('CUSTOMERS_WRITE')
-      flags.all=Array.isArray(payload.scopes)&&payload.scopes.includes('ALL')
-      flags.valid=!payload.expires_at||Date.parse(payload.expires_at)>now
-     }
-     return response
-    },now)
-    const value=JSON.stringify({access,...flags,at:now})
+    const headers={Authorization:'Bearer '+cfg.token,'Content-Type':'application/json','Square-Version':'2025-01-23'}
+    const status=async(kind)=>{
+     try{
+      const res=await transport('https://connect.squareup.com/oauth2/token/status',{
+       method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
+       headers:kind===2?{Authorization:headers.Authorization}:headers,
+       ...(kind?{body:kind===1?'{}':''}:{})
+      })
+      const v=await res.json().catch(()=>null)
+      const list=Array.isArray(v?.scopes)?v.scopes:[]
+      return [res.status,+!!v,+!!(v?.client_id&&v.client_id===cfg.appId),
+       +list.includes('CUSTOMERS_READ'),+list.includes('CUSTOMERS_WRITE'),
+       +list.includes('ALL'),+!!(v&&!v.errors?.length&&(!v.expires_at||Date.parse(v.expires_at)>now)),
+       +list.every(s=>typeof s==='string'&&/^[A-Z_]+$/.test(s))]
+     }catch(e){return [e.name==='TimeoutError'?-2:-1]}
+    }
+    // Lookup a new random reference only. Return just the HTTP status.
+    async function readCheck(){
+     try{
+      const r=await transport('https://connect.squareup.com/v2/customers/search',{
+       method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(6500),
+       body:JSON.stringify({limit:1,query:{filter:{reference_id:{exact:crypto.randomUUID()}}}})
+      })
+      await r.body?.cancel()
+      return r.status
+     }catch{return -1}
+    }
+    const results=await Promise.all([status(0),status(1),status(2),readCheck()])
+    const value=JSON.stringify({v:2,at:now,configured:!!cfg.token&&!!cfg.appId,results})
     return Buffer.from(await crypto.subtle.encrypt('RSA-OAEP',key,new TextEncoder().encode(value))).toString('base64')
    })()
    const sealed=await permissionReceipt
