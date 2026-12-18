@@ -50,7 +50,7 @@ test('Public mail previews and scanner use isolated examples and cannot send or 
   const page=await (await view('/tickets/email-preview?case='+kind+'&ref=PRIVATE')).text()
   assert.match(page,/Sample Data Only/)
   assert.doesNotMatch(page,/Candlelight with a View|Midnight Pilates/i)
-  if(kind!=='studio')assert.match(page,/<h1[^>]*>Pilates &amp; R&amp;B<\/h1>/)
+  if(kind!=='studio')assert.match(page,/<h1[^>]*>Pilates<br>&amp; R&amp;B<\/h1>/)
   assert.doesNotMatch(page,/PRIVATE|cid:|PS2\.|\/api\/|squarecdn/)
   if(kind==='studio')assert.match(page,/Verify Your Device/)
   else assert.equal((page.match(/data:image\/png;base64,/g)||[]).length,kind==='group'?3:1)
