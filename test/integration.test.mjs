@@ -27,7 +27,19 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/customers')||url.endsWith('/customers/search'))assert.equal(init.redirect,'manual')
+  if(url.endsWith('/customers/search')){
+   (controls.searches??=[]).push(data.query.filter)
+   if(controls.directoryDown)return Response.json({},{status:503})
+   return Response.json(controls.lookup?.(data.query.filter)??{})
+  }
+  if(url.endsWith('/customers')){
+   (controls.creates??=[]).push(data)
+   return Response.json({customer:{...data,id:'new-profile'}})
+  }
   if(url.endsWith('/orders')&&controls.squareCard){
+   controls.orderCalls=(controls.orderCalls||0)+1
+   if(controls.rejectOrder)return controls.rejectOrder()
    controls.created=data.order
    const item=data.order.line_items[0]
    return Response.json({order:{...data.order,id:'order-'+data.order.reference_id,total_money:{amount:item.base_price_money.amount*Number(item.quantity),currency:'USD'}}})
@@ -46,7 +58,7 @@ function setup(){
  }
  const request=(path,data,headers=h)=>handle(new Request(site+'/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),{ip:'x'},env,null,transport,()=>now)
  const get=async(path,data)=>{const r=await request(path,data);const j=await r.json();assert.ok(r.ok,path+' '+JSON.stringify(j));return j}
- const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'555-0100'})
+ const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'713-555-0100'})
  const book=async(cls,qty,override={})=>{
   const o={...await order(cls,qty),...override}
   const {url}=await reserve(await get('ticket-event'),o,(url,opts)=>request('checkout',JSON.parse(opts.body)))
@@ -412,8 +424,9 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal(links.size,1)
 })
 
-async function embeddedFixture(){
+async function embeddedFixture(event={}){
  const f=setup()
+ Object.assign(f.event,event)
  f.env.SANDBOX_SQUARE_EMBEDDED='enabled'
  f.env.SANDBOX_SQUARE_APPLICATION_ID='sandbox-fixture'
  await f.open()
@@ -427,6 +440,82 @@ async function embeddedFixture(){
  const submit=(receipt,origin=f.env.SANDBOX_URL,source='cnon:fixture')=>f.request('pay',{source,receipt},{Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin})
  return {...f,sent,submit}
 }
+test('Hosted links keep their existing checkout without a pickup',async()=>{
+ const f=setup()
+ await f.open()
+ const {payload}=await f.book(1,1)
+ assert.equal(payload.order.fulfillments,undefined)
+})
+test('A group checkout links one buyer and submits their phone with the payment',async()=>{
+ const f=await embeddedFixture()
+ const guest={firstName:'Ana Isabel',lastName:'De Leon',name:'Ana Isabel De Leon',email:'test@example.com',phone:'(713) 555-0100'}
+ const input={...buildOrder(await f.get('ticket-event'),2,3,true,crypto.randomUUID(),guest),
+  embedded:true,customer_id:'tampered',squareCustomerId:'tampered',buyer_phone_number:'+18005550100'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.customer_id,'new-profile')
+ assert.equal(f.controls.created.fulfillments,undefined)
+ assert.deepEqual(f.controls.searches,[{email_address:{exact:guest.email}},{phone_number:{exact:'+17135550100'}}])
+ assert.equal(f.controls.creates.length,1)
+ const {idempotency_key,...fields}=f.controls.creates[0]
+ assert.match(idempotency_key,/^ps-[0-9a-f]{38}$/)
+ assert.deepEqual(fields,{given_name:'Ana Isabel',family_name:'De Leon',email_address:guest.email,phone_number:'+17135550100'})
+ assert.equal((await f.get('checkout',input)).receipt,receipt)
+ assert.equal((await f.submit(receipt)).status,200)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.sent[0].customer_id,'new-profile')
+ assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.controls.creates.length,1)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.mail.length,1)
+})
+const known={id:'known',given_name:'TEST',family_name:'Buyer',email_address:'Test@example.com',phone_number:'(713) 555-0100'}
+test('A matching profile is reused across an uncertain order response',async()=>{
+ const f=await embeddedFixture()
+ f.controls.lookup=()=>({customers:[known]})
+ f.controls.rejectOrder=()=>Response.json({},{status:503})
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',input)).status,502)
+ delete f.controls.rejectOrder
+ f.controls.directoryDown=true
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.searches.length,2)
+ assert.equal(f.controls.creates,undefined)
+ assert.equal(f.controls.created.customer_id,'known')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].customer_id,'known')
+})
+test('Ambiguous or unavailable directory leaves the payment unlinked with no pickup or profile edits',async()=>{
+ for(const lookup of [
+  ()=>({customers:[{...known,given_name:'Different'}]}),
+  ()=>({customers:[{...known,phone_number:'7135550101'}]}),
+  ()=>({customers:[{...known,email_address:'other@example.com'}]}),
+  q=>({customers:[{...known,id:q.email_address?'one':'two'}]}),
+  ()=>({customers:[known],cursor:'more'}),null]){
+  const f=await embeddedFixture()
+  f.controls.lookup=lookup
+  f.controls.directoryDown=!lookup
+  const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+  assert.equal(f.controls.creates,undefined)
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.created.fulfillments,undefined)
+  assert.equal((await f.submit(receipt)).status,200)
+  assert.equal(f.sent[0].customer_id,undefined)
+  assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+  assert.equal(f.sent.length,1)
+ }
+})
+test('Reject incomplete numbers before reserving seats and preserve country codes',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ for(const phone of ['555-0100','+1713555010','+0000000000','1+7135550100'])
+  assert.equal((await f.request('checkout',{...input,phone})).status,422)
+ assert.equal(f.controls.searches,undefined)
+ const {receipt}=await f.get('checkout',{...input,phone:'+44 20 7946 0123'})
+ assert.equal(f.controls.created.fulfillments,undefined)
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].buyer_phone_number,'+442079460123')
+})
 test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
  const f=await embeddedFixture()
  const e=await f.get('ticket-event')
@@ -897,4 +986,67 @@ test('Only authenticated Studio can inspect Square access, with no customer data
  assert.match(response.headers.get('cache-control'),/no-store/)
  assert.deepEqual(await response.json(),{access:'both'})
  assert.equal(calls,1)
+})
+
+test('Customer linking works with pickup off, including a unique phone-only record without editing consent',async()=>{
+ const f=await embeddedFixture()
+ const person={...known,email_address:''}
+ f.controls.lookup=q=>q.phone_number?{customers:[person]}:{}
+ const input={...await f.order(),embedded:true,pickup:true,customer_id:'forged'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.fulfillments,undefined)
+ assert.equal(f.controls.created.customer_id,person.id)
+ assert.equal(f.controls.creates,undefined)
+ f.controls.squareCard=payload=>{
+  assert.equal(payload.customer_id,person.id)
+  assert.equal(payload.buyer_email_address,undefined)
+  return Response.json({payment:{...payload,id:'p',status:'COMPLETED',source_type:'CARD'}})
+ }
+ await f.submit(receipt)
+ assert.equal((await f.get('admin/orders')).orders[0].directory,'linked')
+ for(const lookup of [
+  q=>q.phone_number?{customers:[person,{...person,id:'other'}]}:{},
+  q=>q.phone_number?{customers:[{...person,family_name:'Other'}]}:{},
+  q=>q.phone_number?{customers:[person]}:{customers:[known]}
+ ]){
+  f.controls.lookup=lookup
+  await f.get('checkout',{...await f.order(2),embedded:true})
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.creates,undefined)
+ }
+})
+
+test('An in-progress card checkout from before the release keeps the same order and payment payload',async()=>{
+ const f=await embeddedFixture()
+ const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+ const key='reg:'+receipt.split('.')[0]
+ const store=hostedStore(f.env.DB,configuration(f.env,f.env.SANDBOX_URL).store)
+ const row=await store.getWithMetadata(key)
+ delete row.data.squareCustomerId
+ await store.setJSON(key,row.data,{onlyIfMatch:row.etag})
+ const count=f.controls.searches.length
+ await f.submit(receipt)
+ assert.equal(f.sent[0].order_id,row.data.order_id)
+ assert.equal(f.sent[0].customer_id,undefined)
+ assert.ok(!('buyer_phone_number' in f.sent[0]))
+ assert.equal(f.controls.searches.length,count)
+ assert.equal(f.controls.orderCalls,1)
+ assert.equal(f.sent.length,1)
+})
+
+test('A gift order links the purchaser only and leaves the featured event and sales settings intact',async()=>{
+ const f=await embeddedFixture()
+ f.controls.lookup=()=>({customers:[known]})
+ const before=await f.get('admin')
+ const {receipt}=await f.get('checkout',{...await f.order(2,2),embedded:true,attending:false,guest:'Another Person',fulfillments:[{type:'PICKUP'}]})
+ assert.equal(f.controls.created.customer_id,known.id)
+ assert.equal(f.controls.created.fulfillments,undefined)
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].customer_id,known.id)
+ const after=await f.get('admin')
+ assert.deepEqual(after.events,before.events)
+ assert.equal(after.revision,before.revision)
+ assert.equal(after.open,before.open)
+ assert.equal(after.stats.sold,2)
+ assert.equal((await f.get('admin/checkin',{})).guests.every(g=>!g.signed),true)
 })

@@ -1,6 +1,6 @@
 import {tear,mount,tokenize,wake,chime,attachWallets,walletToken} from './checkout.js?v=paychoice1'
 import {enter,updatePaper,stamp,clearStamp} from './ticket-motion.js?v=quiet1'
-import {buildOrder,reserve} from './ticketing.js?v=seats1'
+import {buildOrder,reserve} from './ticketing.js?v=buyer1'
 const $=id=>document.getElementById(id)
 const currency=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'})
 const cash=n=>currency.format(n/100)
@@ -298,6 +298,16 @@ form.onsubmit=async e=>{
  if(!paying){
   updateSigner()
   if(!form.reportValidity())return
+  if(event.square){
+   const phone=form.elements.phone
+   const digits=phone.value.replace(/[(). -]/g,'')
+   if(!/^(?:1?\d{10}|\+1\d{10}|\+[2-9]\d{8,14})$/.test(digits)){
+    phone.setCustomValidity('Enter a phone number with an area code, or + and the country code.')
+    phone.reportValidity()
+    phone.setCustomValidity('')
+    return
+   }
+  }
   showStep(true)
   if(event.square&&!preview&&!$('wallets').firstChild)prepareCard()
   return
@@ -367,7 +377,8 @@ form.onsubmit=async e=>{
    key=crypto.randomUUID()
    showStep(false)
    error(err.message)
-   form.elements.email.focus()
+   const field=/phone/i.test(err.message)?form.elements.phone:form.elements.email
+   field.focus()
   }else if(err.status===409){disposeWallets?.();disposeWallets=null;$('wallets').replaceChildren();await load();error(err.message)}
   else error(err.message||'Please try again.')
  }finally{

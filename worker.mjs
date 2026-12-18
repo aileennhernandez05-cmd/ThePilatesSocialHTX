@@ -37,7 +37,6 @@ async function vendor(store,d,now){
  await store.setJSON('app:'+id,{id,...v,status:'pending',submitted_at:new Date(now).toISOString()},{onlyIfNew:true})
  return {received:true}
 }
-let permissionReceipt
 export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
  try{
   if(req.method==='HEAD'&&!new URL(req.url).pathname.startsWith('/api/')){
@@ -50,46 +49,6 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
   const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
-  // Temporary, read-only deployment receipt. Only a fixed set of flags is
-  // sealed to the release verifier. No tokens, identifiers or buyer data.
-  if(get&&cfg.live&&url.origin===cfg.site&&p==='/.well-known/pshtx-release-check'&&!url.search&&now<Date.parse('2026-12-19T00:00:00Z')){
-   permissionReceipt??=(async()=>{
-    const key=await crypto.subtle.importKey('spki',Buffer.from('MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzQ8XG7zWnmJn5sH5lcTG9KIsndUlj6qI3xNsf2mDOki1atUekiPNb6v7olBbfTR8TIZeI2jHWwwsVV5VlNm+Hw73J4grimbT5O1/GhCECyxby5wQONLThAh6QCT6kX5mNLrJ7JwhaYcZApv7adjmv3i7Lw/xCB02MHk4VfJNQzCsG/zGXboXdN/omHXFERcPS6m3CBvTYH2iUkFvNgSzgnh/aqxup7ONffaDFbNRbYdL4MPzQ+vk3hYApht+A/1b8z2UKsJqkaIs/W4TCIEDK6FxZbxrObFyQZR+FFOP9kUiEC48M3qGj3Znl/3TvpRUBoiGKJq8aDpgYkmu9V+fBQIDAQAB','base64'),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt'])
-    const headers={Authorization:'Bearer '+cfg.token,'Content-Type':'application/json','Square-Version':'2025-01-23'}
-    const status=async(kind)=>{
-     try{
-      const res=await transport('https://connect.squareup.com/oauth2/token/status',{
-       method:'POST',redirect:'manual',signal:AbortSignal.timeout(6500),
-       headers:kind===2?{Authorization:headers.Authorization}:headers,
-       ...(kind?{body:kind===1?'{}':''}:{})
-      })
-      const v=await res.json().catch(()=>null)
-      const list=Array.isArray(v?.scopes)?v.scopes:[]
-      return [res.status,+!!v,+!!(v?.client_id&&v.client_id===cfg.appId),
-       +list.includes('CUSTOMERS_READ'),+list.includes('CUSTOMERS_WRITE'),
-       +list.includes('ALL'),+!!(v&&!v.errors?.length&&(!v.expires_at||Date.parse(v.expires_at)>now)),
-       +list.every(s=>typeof s==='string'&&/^[A-Z_]+$/.test(s))]
-     }catch(e){return [e.name==='TimeoutError'?-2:-1]}
-    }
-    // Lookup a new random reference only. Return just the HTTP status.
-    async function readCheck(){
-     try{
-      const r=await transport('https://connect.squareup.com/v2/customers/search',{
-       method:'POST',headers,redirect:'manual',signal:AbortSignal.timeout(6500),
-       body:JSON.stringify({limit:1,query:{filter:{reference_id:{exact:crypto.randomUUID()}}}})
-      })
-      await r.body?.cancel()
-      return r.status
-     }catch{return -1}
-    }
-    const results=await Promise.all([status(0),readCheck()])
-    if(results[0][0]!==200)results.push(await status(1),await status(2))
-    const value=JSON.stringify({v:3,at:now,configured:!!cfg.token&&!!cfg.appId,results})
-    return Buffer.from(await crypto.subtle.encrypt('RSA-OAEP',key,new TextEncoder().encode(value))).toString('base64')
-   })()
-   const sealed=await permissionReceipt
-   return new Response(sealed,{headers:{'Cache-Control':'private, no-store','Content-Type':'text/plain','X-Robots-Tag':'noindex','X-Content-Type-Options':'nosniff'}})
-  }
   // Serve only Square's public Apple association file, including on the private staging host.
   if(get&&url.pathname==='/.well-known/apple-developer-merchantid-domain-association'){
    const file=env[cfg.live?'SQUARE_APPLE_DOMAIN_FILE':'SANDBOX_SQUARE_APPLE_DOMAIN_FILE']
