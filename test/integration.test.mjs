@@ -27,7 +27,18 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/customers/search')){
+   (controls.searches??=[]).push(data.query.filter)
+   if(controls.directoryDown)return Response.json({},{status:503})
+   return Response.json(controls.lookup?.(data.query.filter)??{})
+  }
+  if(url.endsWith('/customers')){
+   (controls.creates??=[]).push(data)
+   return Response.json({customer:{...data,id:'new-profile'}})
+  }
   if(url.endsWith('/orders')&&controls.squareCard){
+   controls.orderCalls=(controls.orderCalls||0)+1
+   if(controls.rejectOrder)return controls.rejectOrder()
    controls.created=data.order
    const item=data.order.line_items[0]
    return Response.json({order:{...data.order,id:'order-'+data.order.reference_id,total_money:{amount:item.base_price_money.amount*Number(item.quantity),currency:'USD'}}})
@@ -46,7 +57,7 @@ function setup(){
  }
  const request=(path,data,headers=h)=>handle(new Request(site+'/api/'+path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json',...headers},body:data?JSON.stringify(data):undefined}),{ip:'x'},env,null,transport,()=>now)
  const get=async(path,data)=>{const r=await request(path,data);const j=await r.json();assert.ok(r.ok,path+' '+JSON.stringify(j));return j}
- const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'555-0100'})
+ const order=async(cls=1,qty=1)=>buildOrder(await get('ticket-event'),cls,qty,true,crypto.randomUUID(),{name:'Test Buyer',email:'test@example.com',phone:'713-555-0100'})
  const book=async(cls,qty,override={})=>{
   const o={...await order(cls,qty),...override}
   const {url}=await reserve(await get('ticket-event'),o,(url,opts)=>request('checkout',JSON.parse(opts.body)))
@@ -412,8 +423,9 @@ test('Uncertain Square error preserves the hold and the original retry key',asyn
  assert.equal(links.size,1)
 })
 
-async function embeddedFixture(){
+async function embeddedFixture(event={}){
  const f=setup()
+ Object.assign(f.event,event)
  f.env.SANDBOX_SQUARE_EMBEDDED='enabled'
  f.env.SANDBOX_SQUARE_APPLICATION_ID='sandbox-fixture'
  await f.open()
@@ -427,6 +439,130 @@ async function embeddedFixture(){
  const submit=(receipt,origin=f.env.SANDBOX_URL,source='cnon:fixture')=>f.request('pay',{source,receipt},{Authorization:'Basic '+Buffer.from('owner:'+f.env.SANDBOX_OWNER_PASSWORD).toString('base64'),origin})
  return {...f,sent,submit}
 }
+test('The selected Houston class and buyer determine one pickup even for a group or gift',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(2,3),embedded:true,attending:false,phone:'+1 (713) 555-0100',pickup_at:'2001-01-01T00:00:00Z',recipient:{display_name:'Ignored'}}
+ const first=await f.get('checkout',input)
+ assert.deepEqual(f.controls.created.fulfillments,[{type:'PICKUP',state:'PROPOSED',pickup_details:{
+  schedule_type:'SCHEDULED',pickup_at:'2027-02-20T17:45:00.000Z',
+  recipient:{display_name:'Test Buyer',email_address:'test@example.com',phone_number:'+17135550100'}
+ }}])
+ assert.equal(f.controls.created.line_items[0].quantity,'3')
+ assert.deepEqual(await f.get('checkout',input),first)
+ assert.equal(f.controls.orderCalls,1)
+ assert.equal(f.mail.length,0)
+ assert.equal((await f.submit(first.receipt)).status,200)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.sent[0].amount_money.amount,12450)
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.mail.length,1)
+ assert.doesNotMatch(f.mail[0].subject,/pickup/i)
+})
+test('Pickup time follows Houston daylight saving and rolls over to the next UTC day',async()=>{
+ for(const [date,expected] of [['2027-06-01','2027-06-02T00:00:00.000Z'],['2027-12-01','2027-12-02T01:00:00.000Z']]){
+  const f=await embeddedFixture({date,sessions:[{at:'19:00',duration:45,capacity:1}]})
+  await f.get('checkout',{...await f.order(),embedded:true,phone:'713-555-0100'})
+  assert.equal(f.controls.created.fulfillments[0].pickup_details.pickup_at,expected)
+ }
+})
+test('Nonexistent or ambiguous local starts cannot reserve a seat or reach Square',async()=>{
+ for(const [date,at] of [['2027-03-14','02:30'],['2027-11-07','01:30']]){
+  const f=await embeddedFixture({date,sessions:[{at,duration:45,capacity:1}]})
+  assert.equal((await f.request('checkout',{...await f.order(),embedded:true})).status,409)
+  assert.equal(f.controls.orderCalls,undefined)
+  assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ }
+})
+test('Invalid pickup contacts release capacity, but uncertain Square errors retain the hold',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',{...input,phone:'-------'})).status,422)
+ assert.equal(f.controls.orderCalls,undefined)
+ for(const code of ['INVALID_EMAIL_ADDRESS','INVALID_PHONE_NUMBER']){
+  f.controls.rejectOrder=()=>Response.json({errors:[{code}]},{status:400})
+  assert.equal((await f.request('checkout',{...input,key:crypto.randomUUID()})).status,422)
+  assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,1)
+ }
+ f.controls.rejectOrder=()=>Response.json({errors:[{code:'INVALID_PHONE_NUMBER'}]},{status:503})
+ assert.equal((await f.request('checkout',input)).status,502)
+ assert.equal((await f.get('ticket-event')).sessions[0].maxOrder,0)
+ assert.equal(f.sent.length,0)
+})
+test('Hosted links keep their existing checkout without a pickup',async()=>{
+ const f=setup()
+ await f.open()
+ const {payload}=await f.book(1,1)
+ assert.equal(payload.order.fulfillments,undefined)
+})
+test('A group checkout links one buyer and submits their phone with the payment',async()=>{
+ const f=await embeddedFixture()
+ const guest={firstName:'Ana Isabel',lastName:'De Leon',name:'Ana Isabel De Leon',email:'test@example.com',phone:'(713) 555-0100'}
+ const input={...buildOrder(await f.get('ticket-event'),2,3,true,crypto.randomUUID(),guest),
+  embedded:true,customer_id:'tampered',squareCustomerId:'tampered',buyer_phone_number:'+18005550100'}
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.created.customer_id,'new-profile')
+ assert.deepEqual(f.controls.searches,[{email_address:{exact:guest.email}},{phone_number:{exact:'+17135550100'}}])
+ assert.equal(f.controls.creates.length,1)
+ const {idempotency_key,...fields}=f.controls.creates[0]
+ assert.match(idempotency_key,/^ps-[0-9a-f]{38}$/)
+ assert.deepEqual(fields,{given_name:'Ana Isabel',family_name:'De Leon',email_address:guest.email,phone_number:'+17135550100'})
+ assert.equal((await f.get('checkout',input)).receipt,receipt)
+ assert.equal((await f.submit(receipt)).status,200)
+ await f.webhook(f.controls.payment)
+ assert.equal(f.sent[0].customer_id,'new-profile')
+ assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+ assert.equal(f.sent[0].buyer_email_address,undefined)
+ assert.equal(f.controls.creates.length,1)
+ assert.equal(f.sent.length,1)
+ assert.equal(f.mail.length,1)
+})
+const known={id:'known',given_name:'TEST',family_name:'Buyer',email_address:'Test@example.com',phone_number:'(713) 555-0100'}
+test('A matching profile is reused across an uncertain order response',async()=>{
+ const f=await embeddedFixture()
+ f.controls.lookup=()=>({customers:[known]})
+ f.controls.rejectOrder=()=>Response.json({},{status:503})
+ const input={...await f.order(),embedded:true}
+ assert.equal((await f.request('checkout',input)).status,502)
+ delete f.controls.rejectOrder
+ f.controls.directoryDown=true
+ const {receipt}=await f.get('checkout',input)
+ assert.equal(f.controls.searches.length,2)
+ assert.equal(f.controls.creates,undefined)
+ assert.equal(f.controls.created.customer_id,'known')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].customer_id,'known')
+})
+test('Conflicts or a directory outage never overwrite profiles or remove order and payment contact',async()=>{
+ for(const lookup of [
+  ()=>({customers:[{...known,given_name:'Different'}]}),
+  ()=>({customers:[{...known,phone_number:'7135550101'}]}),
+  ()=>({customers:[{...known,email_address:'other@example.com'}]}),
+  q=>({customers:[{...known,id:q.email_address?'one':'two'}]}),
+  ()=>({customers:[known],cursor:'more'}),null]){
+  const f=await embeddedFixture()
+  f.controls.lookup=lookup
+  f.controls.directoryDown=!lookup
+  const {receipt}=await f.get('checkout',{...await f.order(),embedded:true})
+  assert.equal(f.controls.creates,undefined)
+  assert.equal(f.controls.created.customer_id,undefined)
+  assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+17135550100')
+  assert.equal((await f.submit(receipt)).status,200)
+  assert.equal(f.sent[0].customer_id,undefined)
+  assert.equal(f.sent[0].buyer_phone_number,'+17135550100')
+  assert.equal(f.sent.length,1)
+ }
+})
+test('Reject incomplete numbers before reserving seats and preserve country codes',async()=>{
+ const f=await embeddedFixture()
+ const input={...await f.order(),embedded:true}
+ for(const phone of ['555-0100','+1713555010','+0000000000','1+7135550100'])
+  assert.equal((await f.request('checkout',{...input,phone})).status,422)
+ assert.equal(f.controls.searches,undefined)
+ const {receipt}=await f.get('checkout',{...input,phone:'+44 20 7946 0123'})
+ assert.equal(f.controls.created.fulfillments[0].pickup_details.recipient.phone_number,'+442079460123')
+ assert.equal((await f.submit(receipt)).status,200)
+ assert.equal(f.sent[0].buyer_phone_number,'+442079460123')
+})
 test('Embedded checkout verifies origin, price and receipt and charges exactly once',async()=>{
  const f=await embeddedFixture()
  const e=await f.get('ticket-event')
