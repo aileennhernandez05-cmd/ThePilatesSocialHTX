@@ -14,6 +14,11 @@ const mf=new Miniflare({
    mail=await req.json()
    return Response.json({id:'simulated'})
   }
+  if(req.url==='https://connect.squareupsandbox.com/oauth2/token/status'){
+   assert.equal(req.method,'POST')
+   assert.equal(req.headers.get('authorization'),'Bearer test')
+   return Response.json({scopes:['CUSTOMERS_READ','CUSTOMERS_WRITE']})
+  }
   if(req.url==='https://connect.squareupsandbox.com/v2/locations'){
    assert.equal(req.method,'GET')
    return Response.json({locations:[{id:'venue',status:'ACTIVE',currency:'USD'}]})
@@ -41,6 +46,8 @@ try{
  assert.equal((await mf.dispatchFetch(site+'/api/admin')).status,401)
  assert.equal((await mf.dispatchFetch(site+'/api/admin/verify-square',{method:'POST'})).status,401)
  assert.deepEqual(await call('/api/admin/verify-square',{}),{verified:true})
+ // Exercise the Worker's actual fetch implementation as well as Node mocks.
+ assert.deepEqual(await call('/api/admin/customer-access',{},{origin:site}),{access:'both'})
  assert.equal((await call('/api/admin')).stats.sold,0)
  assert.equal((await mf.dispatchFetch(site+'/admin')).status,401)
  const home=await call('/')

@@ -59,7 +59,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     const status=async(kind)=>{
      try{
       const res=await transport('https://connect.squareup.com/oauth2/token/status',{
-       method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
+       method:'POST',redirect:'manual',signal:AbortSignal.timeout(6500),
        headers:kind===2?{Authorization:headers.Authorization}:headers,
        ...(kind?{body:kind===1?'{}':''}:{})
       })
@@ -75,15 +75,16 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     async function readCheck(){
      try{
       const r=await transport('https://connect.squareup.com/v2/customers/search',{
-       method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(6500),
+       method:'POST',headers,redirect:'manual',signal:AbortSignal.timeout(6500),
        body:JSON.stringify({limit:1,query:{filter:{reference_id:{exact:crypto.randomUUID()}}}})
       })
       await r.body?.cancel()
       return r.status
      }catch{return -1}
     }
-    const results=await Promise.all([status(0),status(1),status(2),readCheck()])
-    const value=JSON.stringify({v:2,at:now,configured:!!cfg.token&&!!cfg.appId,results})
+    const results=await Promise.all([status(0),readCheck()])
+    if(results[0][0]!==200)results.push(await status(1),await status(2))
+    const value=JSON.stringify({v:3,at:now,configured:!!cfg.token&&!!cfg.appId,results})
     return Buffer.from(await crypto.subtle.encrypt('RSA-OAEP',key,new TextEncoder().encode(value))).toString('base64')
    })()
    const sealed=await permissionReceipt
