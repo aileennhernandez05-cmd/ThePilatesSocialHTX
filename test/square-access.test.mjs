@@ -23,7 +23,7 @@ test('Read only customer permission check uses only the configured seller token 
    assert.equal(options.method,'POST')
    assert.equal(options.headers.Authorization,'Bearer fixture')
    assert.equal(options.body,undefined)
-   assert.equal(options.redirect,'error')
+   assert.equal(options.redirect,'manual')
    assert.ok(options.signal)
   }
  }
@@ -43,4 +43,16 @@ test('Bad configuration, wrong app, malformed scopes, expiry and outages stay un
  for(const transport of [async()=>new Response(null,{status:401}),async()=>new Response('not json'),async()=>{throw Error('private')}]){
   assert.equal(await customerAccess(cfg,transport),'unverified')
  }
+})
+
+test('A redirect never counts as customer permission, even with a plausible response body',async()=>{
+ const cfg={live:true,host:'https://connect.squareup.com',token:'fixture',appId:'app'}
+ let calls=0
+ const result=await customerAccess(cfg,async(url,options)=>{
+  calls++
+  assert.equal(options.redirect,'manual')
+  return Response.json({client_id:'app',scopes:['CUSTOMERS_READ','CUSTOMERS_WRITE']},{status:307,headers:{Location:'https://other.invalid'}})
+ })
+ assert.equal(result,'unverified')
+ assert.equal(calls,1)
 })
