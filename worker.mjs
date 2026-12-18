@@ -115,7 +115,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     // Use the same admission ledger as the door PIN. Only an authenticated
     // same-origin dashboard request can enter here, never a client role flag.
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
-    return json(await core.checkin(d))
+    return json(await core.checkin(d,true))
    }
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
    if(p==='/api/admin/waiver')return json(await core.waivers.studio(d))

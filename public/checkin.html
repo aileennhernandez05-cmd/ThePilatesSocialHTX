@@ -1,12 +1,28 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Check-in · The Pilates Social HTX</title><link rel="icon" href="/logo.svg?v=clear1"><link rel="stylesheet" href="/guest.css?v=maildoor2"><main>
-<img src="/ps.svg" alt=""><h1>Guest List</h1>
-<div id="access"><a class="primary" href="/admin?next=checkin">Use my dashboard</a>
-<a href="/checkin/preview">Test Scanner</a><form id="login"><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="Six-digit door PIN" aria-label="Check-in PIN" required><button>Use door PIN</button></form></div>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Check-in · The Pilates Social HTX</title><link rel="icon" href="/logo.svg?v=clear1"><link rel="stylesheet" href="/guest.css?v=arrival1"><main>
+<header><a href="/admin#orders" id="dashboard" hidden aria-label="Back to orders">‹ Orders</a><button id="lock" hidden>Lock</button></header>
+<div id="access"><img src="/ps.svg" alt=""><h1>Guest List</h1><a class="primary" href="/admin?next=checkin">Use my dashboard</a>
+<details><summary>Use a door PIN</summary><form id="login"><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="Six-digit door PIN" aria-label="Check-in PIN" required><button>Open list</button></form></details></div>
 <p role="status" id="result"></p>
-<section id="guestList" hidden><label class="choice"><input type="checkbox" id="inspect"> Verify Only</label>
-<p id="modeHint">Scanning checks in a signed guest.</p>
-<button id="toggle"  class="primary">Scan Ticket</button><div id="camera"></div><label class="photo">Verify a QR Photo<input type="file" id="photo" accept="image/*" hidden></label><input type="search" placeholder="Name, receipt or ticket" aria-label="Search roster" id="search"><div id="rows"></div><button id="refresh">Refresh</button><button id="lock">Lock</button><a href="/admin" id="dashboard" hidden>Back to Dashboard</a></section>
+<section id="guestList" hidden>
+ <h1>Guest List</h1><p id="eventInfo"></p>
+ <div class="line"><span id="attendance"></span><button id="refresh">Refresh</button></div>
+ <button id="toggle" class="primary">Scan Ticket</button><div id="camera"></div>
+ <details id="tools"><summary>Scanner options</summary>
+  <label class="choice"><input type="checkbox" id="inspect"> Verify only</label>
+  <p id="modeHint">Confirm arrival after scanning.</p>
+  <button type="button" id="pick">Verify a QR photo</button><input type="file" id="photo" accept="image/*" hidden>
+ </details>
+ <input type="search" placeholder="Name, receipt or ticket" aria-label="Search roster" id="search">
+ <div id="rows"></div>
+</section>
 </main>
+<dialog id="confirmEntry" aria-labelledby="entryHeading" aria-describedby="entryDetail entryHint">
+ <small id="entryType"></small>
+ <h2 id="entryHeading"></h2><p id="entryDetail"></p><p id="entryHint"></p>
+ <label id="exception" hidden><input type="checkbox" id="override">I’m confirming attendance outside the event date.</label>
+ <button id="mark" class="primary" type="button"></button>
+ <button id="dismiss" type="button" autofocus>Cancel</button>
+</dialog>
 <dialog id="waiverSheet" aria-labelledby="waiverHeading">
  <h2 id="waiverHeading">Sign on your phone</h2>
  <strong id="waiverTicket"></strong>
@@ -14,4 +30,4 @@
  <p>Scan with your camera. Sign, then show your ticket to the host for check-in.</p>
  <button type="button" id="sendWaiver">Share private link</button>
  <form method="dialog"><button class="primary">Close &amp; refresh list</button></form>
-</dialog><script src="/html5-qrcode.min.js"></script><script src="/jsQR.min.js" defer></script><script type="module" src="/checkin.js?v=maildoor2"></script></html>
+</dialog><script src="/html5-qrcode.min.js"></script><script src="/jsQR.min.js" defer></script><script type="module" src="/checkin.js?v=arrival1"></script></html>

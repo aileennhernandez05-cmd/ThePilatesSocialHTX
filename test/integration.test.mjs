@@ -103,7 +103,7 @@ test('last seat race, retries, expired holds, last-minute payments go to review'
  assert.equal((await get('sold'))[1],1)
 })
 test('per-order payment, QR email and receipt, duplicate webhooks, admission and full refund',async()=>{
- const {open,book,webhook,request,get,controls,mail}=setup()
+ const {open,book,webhook,request,get,controls,mail,advance}=setup()
  await open()
  const {ref,payment,status,payload}=await book(2,2)
  assert.equal(payload.order.line_items[0].base_price_money.amount,4150)
@@ -122,7 +122,8 @@ test('per-order payment, QR email and receipt, duplicate webhooks, admission and
  assert.ok(mail[0].html.includes('PRIVATE PLACE'))
  assert.equal(mail[0].attachments.length,3)
  assert.deepEqual(mail[0].to,['owner@example.com'])
- const pin='617283',scan=(id,undo=false)=>get('checkin',{pin,id,undo})
+ advance(17*86400000)
+ const pin='617283',scan=(id,undo=false)=>get('checkin',{pin,id,undo,version:undo?1:0,confirm:undo?'undo':'present'})
  const code=(await get('checkin',{pin})).guests[0].code
  assert.equal((await scan(paid.ids[0])).result,'notfound')
  for(const [undo,want] of [[false,'ok'],[false,'already'],[true,'undone']])assert.equal((await scan(code,undo)).result,want)
@@ -197,7 +198,7 @@ test('expiry only requests removal of this ledger’s matching unpaid links',asy
  assert.equal((await unpaid.status()).status,'pending')
 })
 test('simultaneous settlements keep unique ticket numbers, admission and checked flags',async()=>{
- const {open,book,webhook,get}=setup()
+ const {open,book,webhook,get,advance}=setup()
  await open()
  const [a,b]=await Promise.all([book(2,2),book(2,2)])
  await Promise.all([webhook(a.payment),webhook(b.payment)])
@@ -205,7 +206,9 @@ test('simultaneous settlements keep unique ticket numbers, admission and checked
  assert.equal(new Set(ids).size,4)
  const pin='617283'
  const id=(await get('checkin',{pin})).guests[0].code
- const results=await Promise.all([get('checkin',{pin,id}),get('checkin',{pin,id})])
+ advance(17*86400000)
+ const intent={pin,id,version:0,confirm:'present'}
+ const results=await Promise.all([get('checkin',intent),get('checkin',intent)])
  assert.deepEqual(results.map(x=>x.result).sort(),['already','ok'])
 })
 test('live host rejects spoofed studio headers, duplicate draws and incorrect PIN retries',async()=>{
@@ -356,7 +359,7 @@ test('Pilates & R&B one and two ticket checkout, signed settlement, email and QR
     const signed=await get('attendee',{action:'sign',device:crypto.randomUUID(),token,id,agreement,name:'Another Guest',consent:true})
     assert.equal(signed.qr,paid.qrs[i])
    }
-   assert.equal((await get('checkin',{pin,id:code})).result,'ok')
+   assert.equal((await get('admin/checkin',{id:code,version:0,confirm:'present',overrideDay:'2027-01-01'})).result,'ok')
   }
  }
  advance(Date.parse('2027-01-23T01:00Z')-Date.parse('2027-01-01T15:00Z'))
@@ -549,7 +552,7 @@ test('Wallet settings are opt-in and scoped to this Square environment',async()=
 })
 
 test('three tickets bind one buyer and two guest waivers privately and independently',async()=>{
- const {get,open,book,request,webhook,mail,env,event,controls}=setup()
+ const {get,open,book,request,webhook,mail,env,event,controls,advance}=setup()
  await open()
  const {payment,status,ref}=await book(2,3)
  await webhook(payment)
@@ -559,7 +562,8 @@ test('three tickets bind one buyer and two guest waivers privately and independe
  assert.equal(new Set(seats.map(x=>x.url)).size,3)
  const roster=async()=>(await get('checkin',{pin})).guests
  const rows=await roster()
- const scan=(n,extra)=>get('checkin',{pin,id:rows[n].code,...extra})
+ advance(17*86400000)
+ const scan=async(n,extra)=>get('checkin',{pin,id:rows[n].code,version:(await roster())[n]?.version??0,confirm:extra?.undo?'undo':'present',...extra})
  const guest=data=>get('attendee',data)
  const token=seats[1].url.split('#')[1],token3=seats[2].url.split('#')[1]
  assert.ok(mail[0].html.includes(seats[1].url)&&mail[0].html.includes(seats[2].url))
@@ -694,7 +698,7 @@ test('Two verified phones share dashboard permissions and one admission ledger, 
  const a=await list(first),b=await list(second)
  assert.deepEqual(a,b)
  assert.equal(a.length,3)
- const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code})).json()).result
+ const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code,confirm:'present',version:0,overrideDay:'2027-02-03'})).json()).result
  assert.deepEqual((await Promise.all([scan(first,0),scan(second,0)])).sort(),['already','ok'])
  assert.deepEqual(await Promise.all([scan(first,1),scan(second,2)]),['ok','ok'])
  assert.equal((await list(second)).filter(g=>g.in).length,3)
@@ -750,7 +754,7 @@ test('Read-only verification, resend destination, delivery status and refunds st
  assert.equal((await scan(0)).result,'ready')
  assert.equal((await scan(1)).result,'waiver')
  assert.ok((await roster()).every(g=>!g.in))
- assert.equal((await scan(0,{inspect:false})).result,'ok')
+ assert.equal((await scan(0,{inspect:false,confirm:'present',version:0,overrideDay:'2027-02-03'})).result,'ok')
  assert.equal((await scan(0,{undo:true})).result,'already')
  assert.equal((await roster())[0].in,true)
  assert.equal((await get('admin/checkin',{id:'PS-DEMO.READY'})).result,'notfound')

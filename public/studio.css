@@ -136,3 +136,91 @@ header{height:auto;padding:calc(26px + env(safe-area-inset-top)) 0 26px}
  .feature{gap:10px}
  #manage{margin-top:7px}
 }
+
+/* Keep the navigation rail intact. Use the content area for the current task. */
+[hidden]{display:none!important}
+body{--space:clamp(18px,4.8vw,32px);--muted:#775c65;background:#fbf6f7}
+#status:empty{display:none}
+#mode{position:static;margin:0 0 12px;text-align:center}
+#more,#sync{position:absolute;display:grid;place-items:center;min-height:44px;width:44px;padding:0}
+#more{left:0}
+#options{max-width:460px}
+.menuList{display:grid;gap:6px;margin:16px 0 4px}
+.menuList>*{display:flex;align-items:center;text-align:left;border-top:1px solid var(--line);padding:10px 0;min-height:46px;font-size:15px}
+.menuList>*:first-child{border:0}
+.eventCard,article,section:not(#home){border-radius:22px;box-shadow:0 4px 20px #4d152405}
+.feature{flex-wrap:nowrap;align-items:flex-start;gap:14px}
+#manage{flex:none;min-height:44px;margin:-6px 0 0;padding:0 4px;color:#8d3e55;font-size:14px}
+#meta{line-height:1.65;text-wrap:pretty}
+.metrics{gap:0;border-top:1px solid var(--line);margin-top:21px}
+.metrics div{background:none;border-radius:0;padding:17px 0 6px}
+.metrics strong{font-size:clamp(23px,3.4vw,30px);margin-top:1px;font-weight:500}
+.metrics small{font-size:13px}
+#door,.gate{display:inline-flex;align-items:center;justify-content:center;min-height:44px;font-size:14px;text-decoration:none}
+#door{display:flex;margin-top:18px;gap:10px;font-size:15px}
+#journey,#legacy,.order{box-shadow:none;padding:0;border-radius:0;margin:0;background:none}
+#journey,#legacy{border-top:1px solid var(--line);font-size:14px}
+#legacy{margin-top:14px}
+#journey summary,#legacy summary,.buyerContact summary,#setup summary{min-height:44px;display:flex;align-items:center;gap:10px;justify-content:space-between;list-style:none}
+summary::-webkit-details-marker{display:none}
+#journey summary:after,#legacy summary:after,.buyerContact summary:after,#setup summary:after,.order>summary:after{content:"";display:block;width:7px;height:7px;border-right:1.5px solid #936574;border-bottom:1.5px solid #936574;transform:rotate(-45deg);margin-right:3px;transition:transform .2s}
+:is(#journey,#legacy,.buyerContact,#setup,.order)[open]>summary:after{transform:rotate(45deg)}
+#journey small{display:block;line-height:1.5}
+#steps{margin:0 0 14px}
+#idle{margin-bottom:8px}
+.panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-bottom:0}
+#home h3{font-size:26px}
+#inbox button{padding:12px 0;min-height:46px}
+#sales h2,#content>section:not(#home) h2{font-size:clamp(29px,7.8vw,39px)}
+#sales .gate{padding:10px 16px;font-size:14px;white-space:nowrap}
+.toolbar{gap:12px;margin:20px 0 12px}
+.toolbar input,.toolbar select{background:#faf6f7;border:1px solid transparent;border-radius:13px;padding-inline:12px}
+.toolbar select{width:auto;max-width:42%;font-size:16px}
+.order{border-bottom:1px solid var(--line)}
+.order:last-child{border:0}
+.order>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 10px;align-items:center;list-style:none;gap:12px;padding:19px 0}
+.order strong,.order small{display:block;overflow-wrap:anywhere}
+.order strong{font-weight:500;font-size:16px;line-height:1.35;letter-spacing:-.025em}
+.order small{font-size:13px;line-height:1.45;margin-top:4px}
+.price{text-align:right;font-variant-numeric:tabular-nums}
+.price small{color:#853849;text-transform:capitalize}
+.order .done{color:#216347}
+.orderBody{display:flex;flex-direction:column;gap:12px;padding:0 0 20px}
+.orderBody>small{order:-1;margin:0}
+.orderBody>.plain{order:5;align-self:start;padding:7px 0;min-height:44px;color:#853954;font-size:14px}
+.orderBody .waiverRows{padding:0 14px;border-radius:13px;margin:0;box-shadow:none;background:#fcf5f6}
+.orderBody .waiverRows .row{padding:12px 0;flex-wrap:wrap}
+.orderBody .waiverRows .row>div{min-width:0;flex:1 1 130px}
+.orderBody .seats{order:1;padding-top:10px}
+.orderBody .delivery{order:2;flex-wrap:wrap;gap:12px}
+.delivery small{flex:1 1 124px}
+.delivery button,.record button{font-size:14px;min-height:44px;padding:10px 15px}
+.buyerContact .row{border-top:1px solid var(--line)}
+#setup{padding:6px 16px}
+#setup[open]{padding-bottom:16px}
+#setupState{float:none;margin-left:auto}
+#schedule .record:first-child{margin-top:16px}
+#events #setup{margin:12px 0 0}
+#booking button,#noteActions button{margin:6px 10px 6px 0}
+#noteActions button:last-child{margin-right:0}
+dialog :is(button,a,summary),main :is(button,a,summary,input,select){scroll-margin-block:100px}
+@media(max-width:710px){
+ .metrics{column-gap:20px}
+ .metrics div{padding:14px 0 2px}
+ #content>section:not(#home){padding-top:22px}
+ #title{font-size:clamp(28px,8.4vw,35px)}
+ #sales .toolbar{gap:10px}
+ .order>summary{gap:9px}
+ .order small{font-size:12px}
+ #notes .toolbar,#vendors .toolbar{flex-wrap:wrap}
+ #list .record,#schedule .record{gap:14px}
+ .menuList{padding-bottom:env(safe-area-inset-bottom)}
+}
+@media(max-width:360px){
+ #sales .gate{padding:9px 12px;font-size:13px}
+ #sales .toolbar{flex-wrap:wrap}
+ #sales .toolbar input,#sales .toolbar select{flex:1 0 100%;max-width:100%}
+ .order .price strong,.order strong{font-size:15px}
+ .order .price small{max-width:78px}
+ #setupState{display:none}
+}
