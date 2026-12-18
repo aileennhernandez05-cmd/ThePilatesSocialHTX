@@ -128,6 +128,23 @@ $('sync').onclick=async()=>{
  await Promise.all([load(),refreshNotes(),...($('sales').hidden?[]:[loadOrders()])])
  $('sync').disabled=false
 }
+// Only opening Checkout setup or refreshing it should check the website's
+// permissions. No Square request on initial load, checkout or check-in.
+let accessRequest=0
+async function showCustomerAccess(){
+ const id=++accessRequest
+ const note=$('customerAccess')
+ note.hidden=!$('setup').open||!data||data.demo||data.mode==='prelaunch'
+ note.textContent=''
+ if(note.hidden)return
+ const label=data.mode==='live'?'Square Customers':'Sandbox Customers'
+ note.textContent=label+' · Checking access…'
+ const {access}=await api('/customer-access',{}).catch(()=>({}))
+ if(id!==accessRequest||!$('setup').open)return
+ const labels={both:'Read and write confirmed',read:'Read only · Cannot create profiles',write:'Write only · Cannot check for duplicates',neither:'Read and write missing'}
+ note.textContent=label+' · '+(labels[access]||'Access unverified')
+}
+$('setup').ontoggle=showCustomerAccess
 $('testSquare').onclick=async()=>{
  $('testSquare').disabled=true
  $('result').textContent='Checking Square Sandbox…'
@@ -176,7 +193,8 @@ function overview(){
   bar.max=x.capacity||1;bar.value=r.occupied;bar.setAttribute('aria-label','Reserved seats for class '+(i+1))
   box.append(row,bar);$('classes').append(box)
  })
- $('setupState').textContent=data.ready?'Settings complete':'Setup pending'
+ $('setupState').textContent=data.ready?'Configured':'Setup pending'
+ if($('setup').open)showCustomerAccess()
  $('checks').replaceChildren()
  for(const [key,ok] of Object.entries(data.checks)){
   const row=node('div',key,'row')

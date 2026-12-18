@@ -872,3 +872,29 @@ test('Studio retrieves one paid buyer without exposing contact in the door list,
  assert.equal((await request(path,payload)).status,404)
  assert.equal(mail.length,1)
 })
+
+test('Only authenticated Studio can inspect Square access, with no customer data or secrets returned',async()=>{
+ const {env}=setup()
+ const origin='https://pilatessocialhtx.com'
+ const live={DB:env.DB,PSHTX_CONTEXT:'live',PSHTX_ORIGIN:origin,OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,
+  CHECKIN_PIN:env.SANDBOX_CHECKIN_PIN,SQUARE_ACCESS_TOKEN:'test-secret',SQUARE_APPLICATION_ID:'private-app'}
+ let calls=0
+ const transport=async()=>{
+  calls++
+  return Response.json({scopes:['CUSTOMERS_READ','CUSTOMERS_WRITE','PAYMENTS_READ'],client_id:'private-app',merchant_id:'private-seller'})
+ }
+ const post=(headers,data={})=>handle(new Request(origin+'/api/admin/customer-access',{
+  method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)
+ }),{},live,null,transport)
+ const headers={origin,'X-Studio':'1',Authorization:'Basic '+Buffer.from('owner:'+live.OWNER_PASSWORD).toString('base64')}
+ assert.equal((await post({origin,'X-Studio':'1'},{pin:live.CHECKIN_PIN})).status,401)
+ assert.equal((await post({...headers,origin:'https://other.invalid'})).status,403)
+ assert.equal((await post({...headers,'X-Studio':'0'})).status,403)
+ assert.equal((await post(headers,{token:'client-supplied'})).status,400)
+ assert.equal(calls,0)
+ const response=await post(headers)
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.deepEqual(await response.json(),{access:'both'})
+ assert.equal(calls,1)
+})

@@ -1,4 +1,5 @@
 import {preview} from './lib/preview.mjs'
+import {customerAccess} from './lib/square-access.mjs'
 import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
@@ -93,6 +94,12 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    requireOK(post&&req.headers.get('x-studio')==='1',403)
    const d=await body(req)
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
+   if(p==='/api/admin/customer-access'){
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
+    requireOK(Object.keys(d).length===0,400)
+    await limit(store,ip,'customer-access',12,now)
+    return json({access:await customerAccess(cfg,transport,now)})
+   }
    if(p==='/api/admin/buyer-contact'){
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
     requireOK(typeof d.ref==='string'&&/^R[0-9a-f]{32}$/.test(d.ref))

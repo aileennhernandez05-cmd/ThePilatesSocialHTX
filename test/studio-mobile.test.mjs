@@ -17,6 +17,7 @@ const sample=()=>{
  const event={title:'Pilates & R&B',date:'2027-01-22',state:'featured',venue:'Forme HTX',sessions:[{capacity:32,at:'19:00'}]}
  const seat={id:'PSHTX-C1-1001',name:'Jamie Lane',signed:true,version:0,time:'19:00',day:event.date,code:'PS2.R'+'a'.repeat(32)+'.'+'b'.repeat(40)}
  const order={name:'Taylor Rivera',title:event.title,ref:'R'+'a'.repeat(32),linked:true,status:'paid',total:4150,quantity:1,day:event.date,time:seat.time,waivers:[{...seat,signedAt:'2026-12-18'}]}
+ window.accessChecks=0
  window.writes=0
  window.outside=true
  window.fetch=async(path,options={})=>{
@@ -33,6 +34,9 @@ const sample=()=>{
     seat.version++
     value={...seat,result:d.undo?'undone':'ok'}
    }
+  }else if(path==='/api/admin/customer-access'){
+   window.accessChecks++
+   value={access:'both'}
   }else if(path==='/api/admin/orders')value={orders:[order],canImport:true,mode:'live'}
   else if(path==='/api/admin/ideas')value={notes:[],count:0}
   else if(path==='/api/admin/buyer-contact')value={name:order.name,phone:'713-555-0127'}
@@ -52,6 +56,14 @@ const verify=async door=>{
    check(!by('content').hidden&&by('mode').hidden,'Overview or live badge')
    check(document.querySelectorAll('nav button').length===5,'Bottom rail')
    fit()
+   check(window.accessChecks===0,'No Square lookup on overview')
+   by('eventTab').click()
+   await wait()
+   by('setup').open=true
+   await wait()
+   check(window.accessChecks===1&&by('customerAccess').textContent.includes('Read and write confirmed'),'Customer permission summary')
+   fit()
+   by('setup').open=false
    by('orderTab').click()
    await wait()
    check(!by('sales').hidden,'Navigation')
