@@ -102,7 +102,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     requireOK(booking?.status==='paid'&&booking.paymentId&&!booking.external,404,'A paid website booking is required.')
     const buyer=await store.get('reg:'+d.ref)
     requireOK(buyer?.ref===d.ref&&buyer.name&&buyer.phone,404,'Contact information is unavailable for this booking.')
-    return json({name:buyer.name,phone:buyer.phone})
+    return json({name:buyer.name,phone:buyer.phone,email:buyer.email})
    }
    if(p==='/api/admin/tickets-email'){
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)

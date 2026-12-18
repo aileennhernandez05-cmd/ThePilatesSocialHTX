@@ -256,12 +256,13 @@ function buyerContact(ref){
   const current=activeContact={panel,content}
   content.textContent='Loading…'
   try{
-   const {name,phone}=await api('/buyer-contact',{ref})
+   const {name,phone,email}=await api('/buyer-contact',{ref})
    if(activeContact!==current||!panel.open||!panel.isConnected)return
    const row=node('div','','row')
    const number=node('a',phone)
    number.href='tel:'+phone.replace(/[^0-9+]/g,'')
    row.append(node('strong',name),number)
+   if(email)row.append(node('span',email,'buyerEmail'))
    content.replaceChildren(row)
   }catch(e){if(activeContact===current)content.textContent=e.message}
  }
@@ -331,7 +332,10 @@ function renderOrders(){
     })
     info.append(resend)
    }
-   if(!o.external)pane.prepend(buyerContact(o.ref))
+   if(!o.external){
+    const linkState=o.directory==='linked'?'Square confirmed the customer link.':o.directory==='check'?'Check the buyer in Square Customers. The payment did not confirm a matching profile.':'Customer link unverified. Check Square Customers.'
+    pane.prepend(node('small',linkState,o.directory==='linked'?'done':''),buyerContact(o.ref))
+   }
    pane.append(info)
   }
   if(o.waivers?.length){
@@ -378,7 +382,7 @@ async function loadOrders(ref){
 
  try{
   if(ref){await api('/orders',{ref});await load()}
-  const {orders,mode,canImport}=await api('/orders')
+  const {orders,canImport}=await api('/orders')
   if(version!==orderVersion)return
   $('legacy').hidden=!canImport
   $('findGuests').disabled=!canImport

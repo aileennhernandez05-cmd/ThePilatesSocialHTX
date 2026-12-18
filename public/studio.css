@@ -196,6 +196,7 @@ summary::-webkit-details-marker{display:none}
 .delivery small{flex:1 1 124px}
 .delivery button,.record button{font-size:14px;min-height:44px;padding:10px 15px}
 .buyerContact .row{border-top:1px solid var(--line)}
+.buyerEmail{display:block;width:100%;overflow-wrap:anywhere;font-size:14px}
 #setup{padding:6px 16px}
 #setup[open]{padding-bottom:16px}
 #setupState{float:none;margin-left:auto}

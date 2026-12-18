@@ -169,8 +169,13 @@ function ask(r,id,via,undo){
  $('confirmEntry').showModal()
 }
 $('override').onchange=()=>{$('mark').disabled=!$('override').checked}
-$('dismiss').onclick=()=>$('confirmEntry').close()
-$('confirmEntry').onclose=()=>{pending=null;lastCode=null}
+function dismissEntry(){
+ pending=null
+ lastCode=null
+ $('confirmEntry').close()
+}
+$('dismiss').onclick=dismissEntry
+$('confirmEntry').oncancel=e=>{e.preventDefault();dismissEntry()}
 $('mark').onclick=()=>{
  if(!pending||busy||$('mark').disabled||$('mark').hidden||!active())return
  const intent=pending

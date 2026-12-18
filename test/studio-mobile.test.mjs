@@ -76,11 +76,11 @@ const verify=async door=>{
    await click('dismiss')
    window.outside=false
    await tap()
-   check(by('entryType').innerText.toLowerCase()==='early arrival'&&window.writes===0,'Early alert')
+   check(by('confirmEntry').open&&by('entryType').textContent==='Early arrival'&&window.writes===0,'Early alert '+[by('entryType').textContent,by('confirmEntry').open,window.writes,by('result').textContent].join(' '))
    await click('mark')
    check(by('attendance').innerText.startsWith('1 of 1')&&window.writes===1,'Confirm arrival')
    await tap()
-   check(by('mark').innerText==='Undo check-in','Correct action')
+   check(by('mark').textContent==='Undo check-in'&&by('confirmEntry').open,'Correct action')
    await click('mark')
    check(by('attendance').innerText.startsWith('0 of 1')&&window.writes===2,'Undo')
    window.testScan()

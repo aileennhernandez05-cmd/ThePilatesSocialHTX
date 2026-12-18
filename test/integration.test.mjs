@@ -826,6 +826,21 @@ test('Saved January events, resends, attendee links and waiver PDFs honor the ne
  }
 })
 
+test('Only an exact Square payment/customer match confirms the link in Studio',async()=>{
+ const {open,book,get,webhook,env}=setup()
+ await open()
+ const store=hostedStore(env.DB,configuration(env,env.SANDBOX_URL).store)
+ for(const [sent,returned,expected] of [['safe','safe','linked'],['safe','other','check'],[null,'instant','check'],['safe',null,'check']]){
+  const {payment,ref}=await book(2,1)
+  const entry=await store.getWithMetadata('reg:'+ref)
+  await store.setJSON('reg:'+ref,{...entry.data,squareCustomerId:sent},{onlyIfMatch:entry.etag})
+  await webhook({...payment,customer_id:returned})
+  const order=(await get('admin/orders')).orders.find(o=>o.ref===ref)
+  assert.equal(order.status,'paid')
+  assert.equal(order.directory,expected)
+  assert.doesNotMatch(JSON.stringify(order),/squareCustomerId|customer_id|instant/)
+ }
+})
 test('Studio retrieves one paid buyer without exposing contact in the door list, receipts or batch summaries',async()=>{
  const {open,book,get,request,webhook,controls,mail,env}=setup()
  await open()
@@ -845,7 +860,11 @@ test('Studio retrieves one paid buyer without exposing contact in the door list,
  const response=await request(path,payload)
  assert.equal(response.status,200)
  assert.match(response.headers.get('cache-control'),/no-store/)
- assert.deepEqual(await response.json(),{name:'Test Buyer',phone})
+ assert.deepEqual(await response.json(),{name:'Test Buyer',phone,email:'test@example.com'})
+ assert.equal((await get('admin/orders')).orders[0].name,'Test Buyer')
+ assert.equal((await get('admin/orders')).orders[0].directory,undefined)
+ assert.doesNotMatch(JSON.stringify(await get('admin/orders')),/test@example/)
+ assert.doesNotMatch(JSON.stringify(await get('admin/checkin',{})),/test@example/)
  for(const data of [await status(),await get('admin/orders'),await get('admin/checkin',{})])
   assert.equal(JSON.stringify(data).includes(phone),false)
  controls.payment={...payment,refunded_money:payment.amount_money}
