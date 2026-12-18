@@ -1,4 +1,5 @@
 import {preview} from './lib/preview.mjs'
+import {customerAccess} from './lib/square-access.mjs'
 import {session,signIn,unlocked} from './lib/unlock.mjs'
 import {discovery,guide,decorate,publicPage,markdownTarget,pageMarkdown} from './lib/discovery.mjs'
 import {invite,reserveVendor} from './lib/vendor-booking.mjs'
@@ -93,6 +94,23 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
    requireOK(post&&req.headers.get('x-studio')==='1',403)
    const d=await body(req)
    if(cfg.prelaunch&&['/api/admin/verify-square','/api/admin/orders','/api/admin/vendor-link'].includes(p))return json({error:'Payments are disabled during prelaunch.'},410)
+   if(p==='/api/admin/customer-access'){
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
+    requireOK(Object.keys(d).length===0,400)
+    await limit(store,ip,'customer-access',12,now)
+    return json({access:await customerAccess(cfg,transport,now)})
+   }
+   if(p==='/api/admin/buyer-contact'){
+    requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
+    requireOK(typeof d.ref==='string'&&/^R[0-9a-f]{32}$/.test(d.ref))
+    await limit(store,ip,'buyer-contact',60,now)
+    // One paid website order per request. No Square calls or writes to the booking.
+    const booking=(await store.get('meta:calendar'))?.claims?.[d.ref]
+    requireOK(booking?.status==='paid'&&booking.paymentId&&!booking.external,404,'A paid website booking is required.')
+    const buyer=await store.get('reg:'+d.ref)
+    requireOK(buyer?.ref===d.ref&&buyer.name&&buyer.phone,404,'Contact information is unavailable for this booking.')
+    return json({name:buyer.name,phone:buyer.phone,email:buyer.email})
+   }
    if(p==='/api/admin/tickets-email'){
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
     requireOK(/^R[0-9a-f]{32}$/.test(d.ref))
@@ -104,7 +122,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
     // Use the same admission ledger as the door PIN. Only an authenticated
     // same-origin dashboard request can enter here, never a client role flag.
     requireOK(!cfg.prelaunch&&req.headers.get('origin')===url.origin,403)
-    return json(await core.checkin(d))
+    return json(await core.checkin(d,true))
    }
    if(p==='/api/admin/verify-square')return json(await verifySandbox(cfg))
    if(p==='/api/admin/waiver')return json(await core.waivers.studio(d))

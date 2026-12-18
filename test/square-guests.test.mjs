@@ -60,9 +60,9 @@ test('Square import is atomic, costs no second charge and supports separate arri
  const opened=await t.waivers.guest({token,action:'open'})
  await t.waivers.guest({token,action:'sign',agreement:opened.agreement,id:opened.id,name:'Morgan Smith',consent:true,device:crypto.randomUUID()})
  assert.equal((await t.checkin({id})).result,'verify')
- for(const expected of ['ok','already'])assert.equal((await t.checkin({id,verified:true})).result,expected)
+ for(const expected of ['ok','already'])assert.equal((await t.checkin({id,verified:true,confirm:'present',version:0,overrideDay:'2027-01-04'},true)).result,expected)
  assert.equal((await t.checkin({})).guests[1].in,false)
- assert.equal((await t.checkin({id,undo:true})).result,'undone')
+ assert.equal((await t.checkin({id,undo:true,confirm:'undo',version:1})).result,'undone')
  await notify()
  p.refunded_money={amount:4000,currency:'USD'}
  await notify()

@@ -96,6 +96,7 @@ rail.addEventListener('keydown',e=>{
  go(routes[next])
 })
 function navigate(key){
+ hideContact()
  if(!Object.hasOwn(pages,key))key='overview'
  const [page,title]=pages[key]
  const next=routes.indexOf(key)
@@ -117,6 +118,7 @@ function go(key){
 }
 window.onhashchange=()=>navigate(location.hash.slice(1))
 document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>go(Object.keys(pages)[i]))
+$('more').onclick=()=>$('options').showModal()
 $('brandHome').onclick=()=>go('overview')
 $('applications').onclick=()=>{$('search').value='';$('filter').value='pending';list();go('vendors')}
 $('notesLink').onclick=()=>go('ideas')
@@ -126,6 +128,23 @@ $('sync').onclick=async()=>{
  await Promise.all([load(),refreshNotes(),...($('sales').hidden?[]:[loadOrders()])])
  $('sync').disabled=false
 }
+// Only opening Checkout setup or refreshing it should check the website's
+// permissions. No Square request on initial load, checkout or check-in.
+let accessRequest=0
+async function showCustomerAccess(){
+ const id=++accessRequest
+ const note=$('customerAccess')
+ note.hidden=!$('setup').open||!data||data.demo||data.mode==='prelaunch'
+ note.textContent=''
+ if(note.hidden)return
+ const label=data.mode==='live'?'Square Customers':'Sandbox Customers'
+ note.textContent=label+' · Checking access…'
+ const {access}=await api('/customer-access',{}).catch(()=>({}))
+ if(id!==accessRequest||!$('setup').open)return
+ const labels={both:'Read and write confirmed',read:'Read only · Cannot create profiles',write:'Write only · Cannot check for duplicates',neither:'Read and write missing'}
+ note.textContent=label+' · '+(labels[access]||'Access unverified')
+}
+$('setup').ontoggle=showCustomerAccess
 $('testSquare').onclick=async()=>{
  $('testSquare').disabled=true
  $('result').textContent='Checking Square Sandbox…'
@@ -135,9 +154,15 @@ $('testSquare').onclick=async()=>{
  }catch(e){$('result').textContent=e.message}
  finally{$('testSquare').disabled=false}
 }
+function inbox(){
+ $('applications').hidden=!Number($('count').textContent)
+ $('notesLink').hidden=!Number($('waiting').textContent)
+ $('inbox').hidden=!data||($('applications').hidden&&$('notesLink').hidden&&$('reviewLink').hidden)
+}
 function overview(){
  const s=data.stats
- $('mode').textContent=data.demo?'Sample data':data.mode==='prelaunch'?'Prelaunch':data.mode==='live'?'Live site':'Sandbox'
+ $('mode').hidden=data.mode==='live'&&!data.demo
+ $('mode').textContent=data.demo?'Sample data':data.mode==='prelaunch'?'Prelaunch':data.mode==='sandbox'?'Sandbox':''
  document.querySelector('.art').hidden=featured.id!=='galentine'&&!data.demo
  $('meta').textContent=[featured.date?new Date(featured.date+'T12:00:00').toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'}):featured.when,featured.venue||'Houston',data.open?'Sales open':'Sales closed'].join('  ·  ')
  $('metrics').replaceChildren()
@@ -168,7 +193,8 @@ function overview(){
   bar.max=x.capacity||1;bar.value=r.occupied;bar.setAttribute('aria-label','Reserved seats for class '+(i+1))
   box.append(row,bar);$('classes').append(box)
  })
- $('setupState').textContent=data.ready?'Settings complete':'Setup pending'
+ $('setupState').textContent=data.ready?'Configured':'Setup pending'
+ if($('setup').open)showCustomerAccess()
  $('checks').replaceChildren()
  for(const [key,ok] of Object.entries(data.checks)){
   const row=node('div',key,'row')
@@ -226,23 +252,95 @@ async function findGuests(cursor){
 }
 $('findGuests').onclick=()=>findGuests()
 
-let cachedOrders=[]
+// Contact details stay confined to one open order.
+let activeContact
+function hideContact(){
+ if(!activeContact)return
+ const {panel,content}=activeContact
+ activeContact=null
+ panel.open=false
+ content.replaceChildren()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideContact()})
+window.addEventListener('pagehide',hideContact)
+function buyerContact(ref){
+ const panel=node('details','','waiverRows buyerContact')
+ const content=node('div','')
+ content.setAttribute('role','status')
+ panel.append(node('summary','Buyer contact'),content)
+ panel.ontoggle=async()=>{
+  if(!panel.open){if(activeContact?.panel===panel)hideContact();return}
+  hideContact()
+  const current=activeContact={panel,content}
+  content.textContent='Loading…'
+  try{
+   const {name,phone,email}=await api('/buyer-contact',{ref})
+   if(activeContact!==current||!panel.open||!panel.isConnected)return
+   const row=node('div','','row')
+   const number=node('a',phone)
+   number.href='tel:'+phone.replace(/[^0-9+]/g,'')
+   row.append(node('strong',name),number)
+   if(email)row.append(node('span',email,'buyerEmail'))
+   content.replaceChildren(row)
+  }catch(e){if(activeContact===current)content.textContent=e.message}
+ }
+ return panel
+}
+function ct(ms){
+ return new Date(ms).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' CT'
+}
+function classLabel(o){
+ if(!o.day||!o.time)return 'Class time pending'
+ const [hour,minute]=o.time.split(':')
+ return new Date(o.day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+' · '+(+hour%12||12)+':'+minute+(+hour<12?' AM':' PM')
+}
+let cachedOrders=[],orderVersion=0
 function renderOrders(){
+ hideContact()
  const list=$('orders'),q=$('query').value.trim().toLowerCase()
  list.replaceChildren()
  for(const o of cachedOrders){
-  if(($('kind').value&&o.status!==$('kind').value)||!([o.title,o.ref.slice(-6),o.name,o.receipt,...(o.waivers||[]).flatMap(w=>[w.name,w.id])].join(' ')).toLowerCase().includes(q.replace(/^#/,'')))continue
-  const stamp=new Date(o.expires).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/Chicago'})
-  const detail=[o.external?'Square '+(o.receipt?'#'+o.receipt:''):o.ref.slice(-6),o.day,o.time,o.quantity+(o.quantity===1?' seat':' seats'),cash(o.total),o.status==='held'?'Until '+stamp+' CT':''].filter(Boolean).join(' · ')
-  const action=o.linked?button('Check Square',()=>loadOrders(o.ref)):node('span','')
-  record(list,o.status,o.external?o.name:o.title,detail,action)
+  const kind=$('kind').value, seats=o.waivers||[], arrived=seats.filter(w=>w.entered).length
+  if(kind==='bookings'){
+   if(o.status!=='paid'&&o.status!=='review')continue
+  }else if(kind==='arrived'||kind==='waiting'){
+   if(o.status!=='paid'||(kind==='arrived'?!arrived:arrived===seats.length))continue
+  }else if(kind&&o.status!==kind)continue
+  if(![o.title,o.ref.slice(-6),o.name,o.receipt,...seats.flatMap(w=>[w.name,w.id])].join(' ').toLowerCase().includes(q.replace(/^#/,'')))continue
+  const card=node('details','','order')
+  const summary=node('summary',''),identity=node('div',''),price=node('div','','price')
+  const suffix=o.quantity===1?' seat':' seats'
+  const signed=seats.filter(s=>s.signedAt).length
+  const state=o.status!=='paid'?o.status:arrived===o.quantity?'Checked in':arrived?arrived+' of '+o.quantity+' in':signed<o.quantity?'Waiver due':'Paid'
+  const ref=o.receipt?'#'+o.receipt:'#'+o.ref.slice(-6).toUpperCase()
+  identity.append(node('strong',o.name||o.title),node('small',(o.name?o.title:ref)+' · '+o.quantity+suffix))
+  price.append(node('strong',cash(o.total)),node('small',state,arrived&&o.status==='paid'?'done':''))
+  summary.append(identity,price)
+  const pane=node('div','','orderBody')
+  const description=[ref,classLabel(o),o.status==='held'?'Held until '+ct(o.expires):o.status==='paid'?'Paid':''].filter(Boolean).join(' · ')
+  pane.append(node('small',description))
+  card.append(summary,pane)
+  card.ontoggle=()=>{
+   if(card.open){
+    for(const other of list.querySelectorAll('details.order[open]'))if(other!==card)other.open=false
+   }else if(activeContact&&card.contains(activeContact.panel))hideContact()
+  }
+  list.append(card)
+  if(o.linked){
+   const reconcile=button('Refresh payment from Square',async()=>{
+    if(!confirm('Recheck this payment in Square? A newly confirmed payment can issue tickets and send the original email.'))return
+    reconcile.disabled=true
+    try{await loadOrders(o.ref)}finally{reconcile.disabled=false}
+   },'plain')
+   pane.append(reconcile)
+  }
   if(o.status==='paid'){
-   const info=node('div','','row')
+   const info=node('div','','row delivery')
    if(o.external)info.append(node('small','Imported from Square · Share each waiver link below.'))
    else{
     const accepted=o.mail?.acceptedAt
     const when=accepted?new Date(accepted).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':''
-    info.append(node('small',accepted?['Email accepted by provider',when,o.mail.attachment].filter(Boolean).join(' · '):'Email acceptance unconfirmed'))
+    info.append(node('small',accepted?['Email accepted',when].filter(Boolean).join(' · '):'Email acceptance unconfirmed'))
     const resend=button('Resend Email',async()=>{
      if(!confirm('Send all tickets and the agreement to the original booking email?'))return
      resend.disabled=true
@@ -255,16 +353,22 @@ function renderOrders(){
     })
     info.append(resend)
    }
-   list.append(info)
+   if(!o.external){
+    const linkState=o.directory==='linked'?'Square confirmed the customer link.':o.directory==='check'?'Check the buyer in Square Customers. The payment did not confirm a matching profile.':'Customer link unverified. Check Square Customers.'
+    pane.prepend(node('small',linkState,o.directory==='linked'?'done':''),buyerContact(o.ref))
+   }
+   pane.append(info)
   }
   if(o.waivers?.length){
-   const panel=node('details','','waiverRows')
+   const panel=node('div','','waiverRows seats')
    const count=o.waivers.filter(w=>w.signedAt).length
-   panel.append(node('summary','Waivers · '+count+' of '+o.waivers.length+' signed'))
+   panel.append(node('small',count+' of '+o.waivers.length+' signed · '+arrived+' checked in'))
    for(const w of o.waivers){
     const row=node('div','','row'),info=node('div','')
     const when=w.signedAt?new Date(w.signedAt).toLocaleString('en-US',{timeZone:'America/Chicago',dateStyle:'medium',timeStyle:'short'})+' CT':w.entered?'Already admitted':'Awaiting signature'
     info.append(node('strong',w.name||w.id),node('small',(w.name?w.id+' · ':'')+when))
+    const detail=w.entered?'Checked in'+(w.enteredAt?' · '+ct(w.enteredAt):'')+(w.via==='scan'?' · QR':w.via==='list'?' · Guest list':''):w.correctedAt?'Entry undone · '+ct(w.correctedAt):o.status==='paid'?'Not checked in':''
+    if(detail)info.append(node('small',detail,w.entered?'done':''))
     row.append(info)
     if(w.signedAt||o.status==='paid'&&!w.entered){
      const buttonText=w.signedAt?'Download':'Copy link'
@@ -287,23 +391,26 @@ function renderOrders(){
     }
     panel.append(row)
    }
-   list.append(panel)
+   pane.append(panel)
   }
  }
- if(!list.children.length)list.append(node('p',cachedOrders.length?'No matching orders.':'No orders yet.','note'))
+ if(!list.children.length)list.append(node('p',!cachedOrders.length?'No orders yet.':$('kind').value==='bookings'?'No matching bookings. Choose All orders to include unpaid or refunded orders.':'No matching orders.','note'))
 }
 $('query').oninput=$('kind').onchange=renderOrders
 
 async function loadOrders(ref){
+ const version=++orderVersion
 
  try{
   if(ref){await api('/orders',{ref});await load()}
-  const {orders,mode,canImport}=await api('/orders')
+  const {orders,canImport}=await api('/orders')
+  if(version!==orderVersion)return
+  $('legacy').hidden=!canImport
   $('findGuests').disabled=!canImport
   if(!canImport)$('guestStatus').textContent='Connect Square to add earlier bookings.'
-  $('orderTitle').textContent=mode==='sandbox'?'Sandbox orders':'Square orders'
+  $('orderTitle').textContent='Orders'
   cachedOrders=orders;renderOrders()
- }catch(err){$('orders').textContent=err.message}
+ }catch(err){if(version===orderVersion){hideContact();cachedOrders=[];$('orders').textContent=err.message}}
 
 }
 const cash=n=>'$'+(n/100).toFixed(2)
@@ -328,6 +435,7 @@ async function load(message=''){
   $('schedule').replaceChildren()
   for(const e of data.events)record($('schedule'),e.state,e.title,describe(e),button('Edit',()=>edit(e)))
   $('count').textContent=data.vendors.filter(v=>v.status==='pending').length
+  inbox()
   list()
   $('status').textContent=message
  }catch(e){$('status').textContent=e.message;$('status').append(button('Reload',()=>load()))}
@@ -450,6 +558,7 @@ async function refreshNotes(){
   if(current!==version)return
   noteSet=notes
   $('waiting').textContent=count
+  inbox()
   $('pool').textContent=count===1?'One note waiting':count?count+' notes waiting':'All caught up'
   $('drawHint').textContent=count?'Each note gets one turn.':'New notes will collect here.'
   $('draw').textContent=count?'Draw a note':'Check for notes'
@@ -560,9 +669,14 @@ function renderBooking(v){
 }
 
 async function endSession(action){
+ hideContact()
  try{await api('/session',{action});location.reload()}
  catch{alert('Could not sign out. Check your connection and try again.')}
 }
 $('lockStudio').onclick=()=>endSession('lock')
 $('forgetStudio').onclick=()=>endSession('forget')
 addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden&&!$('sales').hidden)loadOrders()
+ if(!document.hidden&&!$('home').hidden)load()
+})

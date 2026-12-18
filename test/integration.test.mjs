@@ -103,7 +103,7 @@ test('last seat race, retries, expired holds, last-minute payments go to review'
  assert.equal((await get('sold'))[1],1)
 })
 test('per-order payment, QR email and receipt, duplicate webhooks, admission and full refund',async()=>{
- const {open,book,webhook,request,get,controls,mail}=setup()
+ const {open,book,webhook,request,get,controls,mail,advance}=setup()
  await open()
  const {ref,payment,status,payload}=await book(2,2)
  assert.equal(payload.order.line_items[0].base_price_money.amount,4150)
@@ -122,7 +122,8 @@ test('per-order payment, QR email and receipt, duplicate webhooks, admission and
  assert.ok(mail[0].html.includes('PRIVATE PLACE'))
  assert.equal(mail[0].attachments.length,3)
  assert.deepEqual(mail[0].to,['owner@example.com'])
- const pin='617283',scan=(id,undo=false)=>get('checkin',{pin,id,undo})
+ advance(17*86400000)
+ const pin='617283',scan=(id,undo=false)=>get('checkin',{pin,id,undo,version:undo?1:0,confirm:undo?'undo':'present'})
  const code=(await get('checkin',{pin})).guests[0].code
  assert.equal((await scan(paid.ids[0])).result,'notfound')
  for(const [undo,want] of [[false,'ok'],[false,'already'],[true,'undone']])assert.equal((await scan(code,undo)).result,want)
@@ -197,7 +198,7 @@ test('expiry only requests removal of this ledger’s matching unpaid links',asy
  assert.equal((await unpaid.status()).status,'pending')
 })
 test('simultaneous settlements keep unique ticket numbers, admission and checked flags',async()=>{
- const {open,book,webhook,get}=setup()
+ const {open,book,webhook,get,advance}=setup()
  await open()
  const [a,b]=await Promise.all([book(2,2),book(2,2)])
  await Promise.all([webhook(a.payment),webhook(b.payment)])
@@ -205,7 +206,9 @@ test('simultaneous settlements keep unique ticket numbers, admission and checked
  assert.equal(new Set(ids).size,4)
  const pin='617283'
  const id=(await get('checkin',{pin})).guests[0].code
- const results=await Promise.all([get('checkin',{pin,id}),get('checkin',{pin,id})])
+ advance(17*86400000)
+ const intent={pin,id,version:0,confirm:'present'}
+ const results=await Promise.all([get('checkin',intent),get('checkin',intent)])
  assert.deepEqual(results.map(x=>x.result).sort(),['already','ok'])
 })
 test('live host rejects spoofed studio headers, duplicate draws and incorrect PIN retries',async()=>{
@@ -320,7 +323,7 @@ test('Pilates & R&B one and two ticket checkout, signed settlement, email and QR
   assert.equal(paid.title,'Pilates & R&B')
   assert.match(payload.order.line_items[0].name,/^Pilates & R&B · 2027-01-22/)
   assert.equal(email.subject,'[Sandbox] Pilates & R&B · Your '+(qty===1?'Ticket & Waiver':'Tickets & Waivers'))
-  assert.match(email.html,/<h1[^>]*>Pilates &amp; R&amp;B<\/h1>/)
+  assert.match(email.html,/<h1[^>]*>Pilates<br>&amp; R&amp;B<\/h1>/)
   assert.doesNotMatch(email.subject+email.html+email.text,/Midnight Pilates|Candlelight/i)
   assert.match(email.text,/Liability Waiver/)
   assert.ok(email.html.indexOf('Liability Waiver')<email.html.indexOf('cid:qr0'))
@@ -356,7 +359,7 @@ test('Pilates & R&B one and two ticket checkout, signed settlement, email and QR
     const signed=await get('attendee',{action:'sign',device:crypto.randomUUID(),token,id,agreement,name:'Another Guest',consent:true})
     assert.equal(signed.qr,paid.qrs[i])
    }
-   assert.equal((await get('checkin',{pin,id:code})).result,'ok')
+   assert.equal((await get('admin/checkin',{id:code,version:0,confirm:'present',overrideDay:'2027-01-01'})).result,'ok')
   }
  }
  advance(Date.parse('2027-01-23T01:00Z')-Date.parse('2027-01-01T15:00Z'))
@@ -549,7 +552,7 @@ test('Wallet settings are opt-in and scoped to this Square environment',async()=
 })
 
 test('three tickets bind one buyer and two guest waivers privately and independently',async()=>{
- const {get,open,book,request,webhook,mail,env,event,controls}=setup()
+ const {get,open,book,request,webhook,mail,env,event,controls,advance}=setup()
  await open()
  const {payment,status,ref}=await book(2,3)
  await webhook(payment)
@@ -559,7 +562,8 @@ test('three tickets bind one buyer and two guest waivers privately and independe
  assert.equal(new Set(seats.map(x=>x.url)).size,3)
  const roster=async()=>(await get('checkin',{pin})).guests
  const rows=await roster()
- const scan=(n,extra)=>get('checkin',{pin,id:rows[n].code,...extra})
+ advance(17*86400000)
+ const scan=async(n,extra)=>get('checkin',{pin,id:rows[n].code,version:(await roster())[n]?.version??0,confirm:extra?.undo?'undo':'present',...extra})
  const guest=data=>get('attendee',data)
  const token=seats[1].url.split('#')[1],token3=seats[2].url.split('#')[1]
  assert.ok(mail[0].html.includes(seats[1].url)&&mail[0].html.includes(seats[2].url))
@@ -694,7 +698,7 @@ test('Two verified phones share dashboard permissions and one admission ledger, 
  const a=await list(first),b=await list(second)
  assert.deepEqual(a,b)
  assert.equal(a.length,3)
- const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code})).json()).result
+ const scan=async(phone,i)=>(await (await door(phone,{id:a[i].code,confirm:'present',version:0,overrideDay:'2027-02-03'})).json()).result
  assert.deepEqual((await Promise.all([scan(first,0),scan(second,0)])).sort(),['already','ok'])
  assert.deepEqual(await Promise.all([scan(first,1),scan(second,2)]),['ok','ok'])
  assert.equal((await list(second)).filter(g=>g.in).length,3)
@@ -750,7 +754,7 @@ test('Read-only verification, resend destination, delivery status and refunds st
  assert.equal((await scan(0)).result,'ready')
  assert.equal((await scan(1)).result,'waiver')
  assert.ok((await roster()).every(g=>!g.in))
- assert.equal((await scan(0,{inspect:false})).result,'ok')
+ assert.equal((await scan(0,{inspect:false,confirm:'present',version:0,overrideDay:'2027-02-03'})).result,'ok')
  assert.equal((await scan(0,{undo:true})).result,'already')
  assert.equal((await roster())[0].in,true)
  assert.equal((await get('admin/checkin',{id:'PS-DEMO.READY'})).result,'notfound')
@@ -820,4 +824,77 @@ test('Saved January events, resends, attendee links and waiver PDFs honor the ne
   for(const bytes of [pdf,sent.attachments.at(-1).content])
    assert.match((await PDFDocument.load(bytes)).getSubject(),/^Pilates & R&B \//)
  }
+})
+
+test('Only an exact Square payment/customer match confirms the link in Studio',async()=>{
+ const {open,book,get,webhook,env}=setup()
+ await open()
+ const store=hostedStore(env.DB,configuration(env,env.SANDBOX_URL).store)
+ for(const [sent,returned,expected] of [['safe','safe','linked'],['safe','other','check'],[null,'instant','check'],['safe',null,'check']]){
+  const {payment,ref}=await book(2,1)
+  const entry=await store.getWithMetadata('reg:'+ref)
+  await store.setJSON('reg:'+ref,{...entry.data,squareCustomerId:sent},{onlyIfMatch:entry.etag})
+  await webhook({...payment,customer_id:returned})
+  const order=(await get('admin/orders')).orders.find(o=>o.ref===ref)
+  assert.equal(order.status,'paid')
+  assert.equal(order.directory,expected)
+  assert.doesNotMatch(JSON.stringify(order),/squareCustomerId|customer_id|instant/)
+ }
+})
+test('Studio retrieves one paid buyer without exposing contact in the door list, receipts or batch summaries',async()=>{
+ const {open,book,get,request,webhook,controls,mail,env}=setup()
+ await open()
+ const phone='(713) 555-0166'
+ const {payment,ref,status}=await book(2,2,{phone,attending:false})
+ const path='admin/buyer-contact',payload={ref}
+ assert.equal((await request(path,payload)).status,404)
+ assert.equal((await webhook(payment)).status,200)
+ const owner='Basic '+Buffer.from('owner:'+env.SANDBOX_OWNER_PASSWORD).toString('base64')
+ const headers={Authorization:owner,origin:env.SANDBOX_URL,'X-Studio':'1'}
+ assert.equal((await request(path,payload,{})).status,401)
+ assert.equal((await request(path,{...payload,pin:env.SANDBOX_CHECKIN_PIN},{origin:env.SANDBOX_URL,'X-Studio':'1'})).status,401)
+ assert.equal((await request(path,payload,{...headers,origin:'https://other.invalid'})).status,403)
+ assert.equal((await request(path,payload,{...headers,'X-Studio':'0'})).status,403)
+ assert.equal((await request(path,{ref:'S'+ref.slice(1)})).status,400)
+ assert.equal((await request(path,{ref:[ref]})).status,400)
+ const response=await request(path,payload)
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.deepEqual(await response.json(),{name:'Test Buyer',phone,email:'test@example.com'})
+ assert.equal((await get('admin/orders')).orders[0].name,'Test Buyer')
+ assert.equal((await get('admin/orders')).orders[0].directory,undefined)
+ assert.doesNotMatch(JSON.stringify(await get('admin/orders')),/test@example/)
+ assert.doesNotMatch(JSON.stringify(await get('admin/checkin',{})),/test@example/)
+ for(const data of [await status(),await get('admin/orders'),await get('admin/checkin',{})])
+  assert.equal(JSON.stringify(data).includes(phone),false)
+ controls.payment={...payment,refunded_money:payment.amount_money}
+ await webhook(controls.payment,true)
+ assert.equal((await request(path,payload)).status,404)
+ assert.equal(mail.length,1)
+})
+
+test('Only authenticated Studio can inspect Square access, with no customer data or secrets returned',async()=>{
+ const {env}=setup()
+ const origin='https://pilatessocialhtx.com'
+ const live={DB:env.DB,PSHTX_CONTEXT:'live',PSHTX_ORIGIN:origin,OWNER_PASSWORD:env.SANDBOX_OWNER_PASSWORD,
+  CHECKIN_PIN:env.SANDBOX_CHECKIN_PIN,SQUARE_ACCESS_TOKEN:'test-secret',SQUARE_APPLICATION_ID:'private-app'}
+ let calls=0
+ const transport=async()=>{
+  calls++
+  return Response.json({scopes:['CUSTOMERS_READ','CUSTOMERS_WRITE','PAYMENTS_READ'],client_id:'private-app',merchant_id:'private-seller'})
+ }
+ const post=(headers,data={})=>handle(new Request(origin+'/api/admin/customer-access',{
+  method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify(data)
+ }),{},live,null,transport)
+ const headers={origin,'X-Studio':'1',Authorization:'Basic '+Buffer.from('owner:'+live.OWNER_PASSWORD).toString('base64')}
+ assert.equal((await post({origin,'X-Studio':'1'},{pin:live.CHECKIN_PIN})).status,401)
+ assert.equal((await post({...headers,origin:'https://other.invalid'})).status,403)
+ assert.equal((await post({...headers,'X-Studio':'0'})).status,403)
+ assert.equal((await post(headers,{token:'client-supplied'})).status,400)
+ assert.equal(calls,0)
+ const response=await post(headers)
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.deepEqual(await response.json(),{access:'both'})
+ assert.equal(calls,1)
 })
