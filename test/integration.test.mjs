@@ -27,6 +27,7 @@ function setup(){
    return Response.json({ok:true})
   }
   assert.ok(url.startsWith('https://connect.squareupsandbox.com/v2/'))
+  if(url.endsWith('/customers')||url.endsWith('/customers/search'))assert.equal(init.redirect,'manual')
   if(url.endsWith('/customers/search')){
    (controls.searches??=[]).push(data.query.filter)
    if(controls.directoryDown)return Response.json({},{status:503})
