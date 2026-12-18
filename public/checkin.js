@@ -58,7 +58,7 @@ function render(){
   who.textContent=g.name
   line.textContent=detailFor(g)+' · '+signedTime(g.time)
   if(g.buyer&&g.buyer!==g.name)line.textContent+=' · Booked by '+g.buyer
-  if(g.in&&g.enteredAt)line.textContent+=' · '+stamp(g.enteredAt)
+  if(g.in&&g.enteredAt)line.textContent+=' · '+stamp(g.enteredAt)+' · Tap to undo'
   else if(g.correctedAt)line.textContent+=' · Entry undone'
   else if(g.signed)line.textContent+=' · Signed'
   action.textContent=$('inspect').checked?'Verify':g.in?'Checked in':g.signed?'Check in':'Get waiver'
@@ -114,7 +114,7 @@ function outcome(r,stale=false,refreshing=false){
  const label={date:'Check the event date and try again',confirm:'Refresh before confirming attendance',changed:'Attendance changed · Check the guest list',ready:'Valid · No entry recorded',refunded:'Refunded · No entry',review:'Payment under review · No entry',signed:'Signed · Confirm entry in the guest list',waiver:'Signature needed',verify:'Verify the Square receipt in the guest list',ok:'Welcome',undone:'Entry undone',already:'Already checked in',notfound:'No active ticket'}[r.result]
  const title=label+(r.name?' · '+r.name:'')
  const count=guest&&guest.quantity>1&&!stale&&!refreshing?' · '+guest.checked+' of '+guest.quantity+' checked in':''
- const info=guest?detailFor(guest)+count:r.id||''
+ const info=(guest?detailFor(guest)+count:r.id||'')+(r.result==='already'?' · Tap the guest to undo':'')
  message(title,info+(r.enteredAt?' · '+stamp(r.enteredAt):'')+(stale?' · Refresh the guest list.':''),r.result==='ok'?'ok':r.result==='undone'?'notice':'attention')
 }
 function displayWaiver(r){

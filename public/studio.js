@@ -272,6 +272,7 @@ function ct(ms){
  return new Date(ms).toLocaleString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' CT'
 }
 function classLabel(o){
+ if(!o.day||!o.time)return 'Class time pending'
  const [hour,minute]=o.time.split(':')
  return new Date(o.day+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',timeZone:'UTC'})+' · '+(+hour%12||12)+':'+minute+(+hour<12?' AM':' PM')
 }
@@ -282,7 +283,9 @@ function renderOrders(){
  list.replaceChildren()
  for(const o of cachedOrders){
   const kind=$('kind').value, seats=o.waivers||[], arrived=seats.filter(w=>w.entered).length
-  if(kind==='arrived'||kind==='waiting'){
+  if(kind==='bookings'){
+   if(o.status!=='paid'&&o.status!=='review')continue
+  }else if(kind==='arrived'||kind==='waiting'){
    if(o.status!=='paid'||(kind==='arrived'?!arrived:arrived===seats.length))continue
   }else if(kind&&o.status!==kind)continue
   if(![o.title,o.ref.slice(-6),o.name,o.receipt,...seats.flatMap(w=>[w.name,w.id])].join(' ').toLowerCase().includes(q.replace(/^#/,'')))continue
@@ -306,7 +309,7 @@ function renderOrders(){
   }
   list.append(card)
   if(o.linked){
-   const reconcile=button('Check Square',async()=>{
+   const reconcile=button('Refresh payment from Square',async()=>{
     if(!confirm('Recheck this payment in Square? A newly confirmed payment can issue tickets and send the original email.'))return
     reconcile.disabled=true
     try{await loadOrders(o.ref)}finally{reconcile.disabled=false}
@@ -373,7 +376,7 @@ function renderOrders(){
    pane.append(panel)
   }
  }
- if(!list.children.length)list.append(node('p',cachedOrders.length?'No matching orders.':'No orders yet.','note'))
+ if(!list.children.length)list.append(node('p',!cachedOrders.length?'No orders yet.':$('kind').value==='bookings'?'No matching bookings. Choose All orders to include unpaid or refunded orders.':'No matching orders.','note'))
 }
 $('query').oninput=$('kind').onchange=renderOrders
 

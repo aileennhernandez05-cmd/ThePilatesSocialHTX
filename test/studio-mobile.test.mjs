@@ -58,6 +58,10 @@ const verify=async door=>{
    const card=document.querySelector('.order')
    check(card&&!card.open&&card.querySelector('summary').innerText.includes('Taylor Rivera'),'Collapsed buyer')
    check(!by('orders').innerText.includes('Resend'),'Crowded summary')
+   check(!by('mode').innerText.includes('Live')&&by('legacy').open===false,'Hide operational tools')
+   by('more').click()
+   check(by('options').open,'Studio menu')
+   by('options').querySelector('.x').click()
    fit()
    card.querySelector('summary').click()
    card.querySelector('.buyerContact summary').click()
@@ -83,6 +87,10 @@ const verify=async door=>{
    check(by('mark').textContent==='Undo check-in'&&by('confirmEntry').open,'Correct action')
    await click('mark')
    check(by('attendance').innerText.startsWith('0 of 1')&&window.writes===2,'Undo')
+   by('inspect').checked=true
+   await tap()
+   check(!by('confirmEntry').open&&window.writes===2,'Verify only must never admit')
+   by('inspect').checked=false
    window.testScan()
    await wait()
    check(by('confirmEntry').open&&window.writes===2,'Scan should wait')
