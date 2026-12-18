@@ -821,3 +821,31 @@ test('Saved January events, resends, attendee links and waiver PDFs honor the ne
    assert.match((await PDFDocument.load(bytes)).getSubject(),/^Pilates & R&B \//)
  }
 })
+
+test('Studio retrieves one paid buyer without exposing contact in the door list, receipts or batch summaries',async()=>{
+ const {open,book,get,request,webhook,controls,mail,env}=setup()
+ await open()
+ const phone='(713) 555-0166'
+ const {payment,ref,status}=await book(2,2,{phone,attending:false})
+ const path='admin/buyer-contact',payload={ref}
+ assert.equal((await request(path,payload)).status,404)
+ assert.equal((await webhook(payment)).status,200)
+ const owner='Basic '+Buffer.from('owner:'+env.SANDBOX_OWNER_PASSWORD).toString('base64')
+ const headers={Authorization:owner,origin:env.SANDBOX_URL,'X-Studio':'1'}
+ assert.equal((await request(path,payload,{})).status,401)
+ assert.equal((await request(path,{...payload,pin:env.SANDBOX_CHECKIN_PIN},{origin:env.SANDBOX_URL,'X-Studio':'1'})).status,401)
+ assert.equal((await request(path,payload,{...headers,origin:'https://other.invalid'})).status,403)
+ assert.equal((await request(path,payload,{...headers,'X-Studio':'0'})).status,403)
+ assert.equal((await request(path,{ref:'S'+ref.slice(1)})).status,400)
+ assert.equal((await request(path,{ref:[ref]})).status,400)
+ const response=await request(path,payload)
+ assert.equal(response.status,200)
+ assert.match(response.headers.get('cache-control'),/no-store/)
+ assert.deepEqual(await response.json(),{name:'Test Buyer',phone})
+ for(const data of [await status(),await get('admin/orders'),await get('admin/checkin',{})])
+  assert.equal(JSON.stringify(data).includes(phone),false)
+ controls.payment={...payment,refunded_money:payment.amount_money}
+ await webhook(controls.payment,true)
+ assert.equal((await request(path,payload)).status,404)
+ assert.equal(mail.length,1)
+})

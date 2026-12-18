@@ -96,6 +96,7 @@ rail.addEventListener('keydown',e=>{
  go(routes[next])
 })
 function navigate(key){
+ hideContact()
  if(!Object.hasOwn(pages,key))key='overview'
  const [page,title]=pages[key]
  const next=routes.indexOf(key)
@@ -226,8 +227,42 @@ async function findGuests(cursor){
 }
 $('findGuests').onclick=()=>findGuests()
 
+// Keep the buyer out of the order list and off the screen when Studio is hidden.
+let activeContact
+function hideContact(){
+ if(!activeContact)return
+ const {panel,content}=activeContact
+ activeContact=null
+ panel.open=false
+ content.replaceChildren()
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideContact()})
+window.addEventListener('pagehide',hideContact)
+function buyerContact(ref){
+ const panel=node('details','','waiverRows buyerContact')
+ const content=node('div','')
+ content.setAttribute('role','status')
+ panel.append(node('summary','Buyer contact'),content)
+ panel.ontoggle=async()=>{
+  if(!panel.open){if(activeContact?.panel===panel)hideContact();return}
+  hideContact()
+  const current=activeContact={panel,content}
+  content.textContent='Loading…'
+  try{
+   const {name,phone}=await api('/buyer-contact',{ref})
+   if(activeContact!==current||!panel.open||!panel.isConnected)return
+   const row=node('div','','row')
+   const number=node('a',phone)
+   number.href='tel:'+phone.replace(/[^0-9+]/g,'')
+   row.append(node('strong',name),number)
+   content.replaceChildren(row)
+  }catch(e){if(activeContact===current)content.textContent=e.message}
+ }
+ return panel
+}
 let cachedOrders=[]
 function renderOrders(){
+ hideContact()
  const list=$('orders'),q=$('query').value.trim().toLowerCase()
  list.replaceChildren()
  for(const o of cachedOrders){
@@ -256,6 +291,7 @@ function renderOrders(){
     info.append(resend)
    }
    list.append(info)
+   if(!o.external)list.append(buyerContact(o.ref))
   }
   if(o.waivers?.length){
    const panel=node('details','','waiverRows')
@@ -560,6 +596,7 @@ function renderBooking(v){
 }
 
 async function endSession(action){
+ hideContact()
  try{await api('/session',{action});location.reload()}
  catch{alert('Could not sign out. Check your connection and try again.')}
 }
