@@ -47,7 +47,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
   const url=new URL(req.url),p=url.pathname.replace(/\/$/,'')
   const cfg=configuration(env,url.origin)
   if(url.hostname==='www.pilatessocialhtx.com'&&(cfg.live||cfg.indexable))return Response.redirect('https://pilatessocialhtx.com'+url.pathname+url.search,301)
-  const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock)
+  const store=db||hostedStore(env.DB,cfg.store),core=tickets(store,cfg,transport,clock,ctx?.defer)
   const get=req.method==='GET',post=req.method==='POST',now=clock(),ip=ctx?.ip||'unknown'
   // Serve only Square's public Apple association file, including on the private staging host.
   if(get&&url.pathname==='/.well-known/apple-developer-merchantid-domain-association'){
@@ -266,7 +266,7 @@ export async function handle(req,ctx,env,db,transport=fetch,clock=Date.now){
  }
 }
 export default {
- fetch(req,env){return handle(req,{ip:req.headers.get('cf-connecting-ip')},env)},
+ fetch(req,env,ctx){return handle(req,{ip:req.headers.get('cf-connecting-ip'),defer:ctx?.waitUntil?.bind(ctx)},env)},
  async scheduled(event,env){
   if(env.PSHTX_CONTEXT==='prelaunch'||env.EXPIRE_NEW_LINKS!=='enabled')return
   const cfg=configuration(env,env.PSHTX_CONTEXT==='live'?env.PSHTX_ORIGIN:env.SANDBOX_URL)
